@@ -146,6 +146,7 @@ async function esquema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)'),
     db.prepare('CREATE TABLE IF NOT EXISTS pesos (code TEXT, id TEXT, fecha TEXT, kg REAL, PRIMARY KEY (code, id, fecha))'),
     db.prepare('CREATE TABLE IF NOT EXISTS prefs (code TEXT, id TEXT, peso_publico INTEGER DEFAULT 0, PRIMARY KEY (code, id))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS objetivos (code TEXT, id TEXT, kg REAL, PRIMARY KEY (code, id))'),
   ]);
   esquemaListo = true;
 }
@@ -188,6 +189,21 @@ async function focus(request, env, url, json, ctx) {
       primero[p.id] ??= p.kg;
       const exacto = p.id === viewer || publicos.has(p.id);
       (r.pesos[p.id] ||= []).push(exacto ? { f: p.fecha, kg: p.kg, d: Math.round((p.kg - primero[p.id]) * 10) / 10 } : { f: p.fecha, d: Math.round((p.kg - primero[p.id]) * 10) / 10 });
+    }
+    // Objetivo de peso: progreso = cuánto del camino (del primer peso al objetivo) se ha recorrido, de 0 a 1.
+    const objs = (await q('SELECT id, kg FROM objetivos WHERE code = ?', code).all()).results;
+    r.objetivos = {};
+    for (const o of objs) {
+      if (!r.miembros[o.id]) continue;
+      const lista = ps.filter(p => p.id === o.id);
+      let p = null;
+      if (lista.length && Math.abs(o.kg - lista[0].kg) >= 0.1) {
+        const ini = lista[0].kg, act = lista[lista.length - 1].kg;
+        p = Math.max(0, Math.min(1, (act - ini) / (o.kg - ini)));
+        p = Math.round(p * 1000) / 1000;
+      } else if (lista.length) p = 1;
+      const exacto = o.id === viewer || publicos.has(o.id);
+      r.objetivos[o.id] = exacto ? { kg: o.kg, p, falta: lista.length ? Math.round((o.kg - lista[lista.length - 1].kg) * 10) / 10 : null } : { p };
     }
     return r;
   };
@@ -242,7 +258,7 @@ async function focus(request, env, url, json, ctx) {
     if (f > hoy) throw ferr(400, 'No puedes marcar días que aún no han llegado.');
     if (f < sumaDias(hoy, -1)) throw ferr(400, 'Solo puedes marcar hoy y ayer.');
   };
-  const borrarMiembro = (code, id) => db.batch(['miembros', 'marcas', 'fotos', 'subs', 'pesos', 'prefs'].map(t => q(`DELETE FROM ${t} WHERE code = ? AND id = ?`, code, id)));
+  const borrarMiembro = (code, id) => db.batch(['miembros', 'marcas', 'fotos', 'subs', 'pesos', 'prefs', 'objetivos'].map(t => q(`DELETE FROM ${t} WHERE code = ? AND id = ?`, code, id)));
 
   const ruta = url.pathname.replace(/\/+$/, '');
   if (request.method === 'GET' && ruta === '/focus') {
@@ -353,6 +369,17 @@ async function focus(request, env, url, json, ctx) {
       const kg = Math.round(parseFloat(String(body.kg).replace(',', '.')) * 10) / 10;
       if (!(kg >= 30 && kg <= 300)) throw ferr(400, 'Escribe un peso entre 30 y 300 kg.');
       await q('INSERT OR REPLACE INTO pesos (code, id, fecha, kg) VALUES (?, ?, ?, ?)', code, body.id, body.fecha, kg).run();
+    }
+    return json({ ok: true, reto: vistaPublica(code, await leerReto(code, body.id)) });
+  }
+  if (ruta === '/focus/objetivo') {
+    const r = await leerReto(code);
+    await autorizar(r, body.id, body.token);
+    if (body.kg === null || body.kg === '') await q('DELETE FROM objetivos WHERE code = ? AND id = ?', code, body.id).run();
+    else {
+      const kg = Math.round(parseFloat(String(body.kg).replace(',', '.')) * 10) / 10;
+      if (!(kg >= 30 && kg <= 300)) throw ferr(400, 'Escribe un objetivo entre 30 y 300 kg.');
+      await q('INSERT OR REPLACE INTO objetivos (code, id, kg) VALUES (?, ?, ?)', code, body.id, kg).run();
     }
     return json({ ok: true, reto: vistaPublica(code, await leerReto(code, body.id)) });
   }

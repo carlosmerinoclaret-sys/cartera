@@ -123,9 +123,24 @@ nav button.on{color:var(--lime)}
 .banner{display:flex;gap:12px;align-items:center;background:var(--card2);border-radius:14px;padding:12px 14px;margin-bottom:14px}
 .banner p{margin:0;flex:1;font-size:14px}
 .banner .btn{width:auto;margin:0;padding:10px 14px;min-height:44px;font-size:15px}
-.pesoin{display:flex;gap:8px;flex-wrap:wrap}
-.pesoin input{flex:1 1 0;font-size:18px;font-weight:700}.pesoin input[type=date]{font-size:16px;font-weight:500}
-.pesoin .btn{flex:1 1 100%;margin:0}
+.dosbtn{display:flex;gap:8px}.dosbtn .btn{margin-top:0}
+.obj{background:var(--card2);border-radius:14px;padding:12px;margin:10px 0}
+.obj .top{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin-bottom:8px}
+.obj .bonus{color:var(--lime);font-weight:900;white-space:nowrap}
+.hoja{position:fixed;inset:0;z-index:45;background:#000c;display:flex;align-items:flex-end;justify-content:center}
+.hoja .panel{background:var(--card);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + var(--bot))}
+.hoja h3{margin:0 0 4px;font-size:20px}
+.valor{font-size:64px;font-weight:900;text-align:center;line-height:1;margin:18px 0 6px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.valor small{font-size:22px;color:var(--mute);font-weight:700}
+.ajuste{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+.ajuste button{width:52px;height:52px;border-radius:50%;background:var(--card2);font-size:26px;font-weight:900;flex:none}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:44px;background:transparent;padding:0;border:0}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:99px;background:linear-gradient(90deg,var(--lime) var(--pct,50%),var(--card2) var(--pct,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--ink);border:5px solid var(--lime);margin-top:-12px;box-shadow:0 4px 12px #0008}
+input[type=range]::-moz-range-track{height:10px;border-radius:99px;background:var(--card2)}
+input[type=range]::-moz-range-progress{height:10px;border-radius:99px;background:var(--lime)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:5px solid var(--lime)}
+.extremos{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 62px}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 6px}
 .kpis div{background:var(--card2);border-radius:14px;padding:10px;text-align:center}
 .kpis b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -206,15 +221,15 @@ nav button.on{color:var(--lime)}
       <div class="card"><h2>Cumplimiento del grupo</h2><div id="stats"></div></div>
     </div>
     <div id="vPeso" class="hidden">
-      <form class="card" id="fPeso"><h2>Mi peso</h2>
-        <div class="pesoin"><input id="pKg" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="Peso en kg (ej. 78,4)" required>
-          <input id="pFecha" type="date" required><button class="btn" type="submit">Guardar</button></div>
+      <div class="card" id="cPeso"><h2>Mi peso</h2>
         <div class="kpis" id="pKpis"></div>
+        <div id="pObj"></div>
+        <div class="dosbtn"><button class="btn" id="bApuntar">⚖︎ Apuntar peso</button><button class="btn sec" id="bObjetivo">🎯 Objetivo</button></div>
         <div class="grafica" id="pGraf"></div>
         <div class="entradas" id="pLista"></div>
-        <label class="switch"><span>Mostrar mis kilos exactos al grupo<br><span class="yo">Si no, solo ven cuánto has bajado o subido</span></span><input type="checkbox" id="pPublico"></label>
-      </form>
-      <div class="card"><h2>Peso del grupo</h2><p class="muted" style="margin-top:0">Cambio desde el primer peso apuntado de cada uno.</p><div id="pGrupo"></div></div>
+        <label class="switch"><span>Mostrar mis kilos exactos al grupo<br><span class="yo">Si no, solo ven cuánto has bajado o subido y su % hacia el objetivo</span></span><input type="checkbox" id="pPublico"></label>
+      </div>
+      <div class="card"><h2>Carrera al objetivo</h2><p class="muted" style="margin-top:0">Al acabar el reto, cada uno gana hasta <b>10 casillas extra</b> según lo cerca que esté de su objetivo de peso (100% = +10).</p><div id="pGrupo"></div></div>
     </div>
     <div id="vReto" class="hidden">
       <div class="card" style="text-align:center"><div class="muted">Código para invitar</div><div class="codigo" id="rCode"></div>
@@ -246,6 +261,15 @@ nav button.on{color:var(--lime)}
 <input type="file" id="camara" accept="image/*" capture="environment" class="hidden">
 <div class="modal hidden" id="modal"><p class="tt" id="mTit"></p><p class="muted" id="mSub" style="margin:0 0 12px"></p><img id="mImg" alt="">
   <div class="acc"><button class="btn sec" id="mCerrar">Cerrar</button><button class="btn peligro hidden" id="mQuitar">Quitar marca</button></div></div>
+<div class="hoja hidden" id="hoja"><div class="panel">
+  <h3 id="hTit">Apuntar peso</h3><p class="muted" id="hSub2" style="margin:0"></p>
+  <div class="valor"><span id="hVal">75,0</span> <small>kg</small></div>
+  <div class="ajuste"><button type="button" id="hMenos" aria-label="Restar 0,1 kg">−</button><input type="range" id="hRango" min="40" max="150" step="0.1" aria-label="Peso"><button type="button" id="hMas" aria-label="Sumar 0,1 kg">+</button></div>
+  <div class="extremos"><span id="hMin"></span><span id="hMax"></span></div>
+  <div id="hFechaBox"><label for="hFecha">Fecha</label><input id="hFecha" type="date"></div>
+  <div class="dosbtn" style="margin-top:16px"><button class="btn sec" id="hCancelar">Cancelar</button><button class="btn" id="hGuardar">Guardar</button></div>
+  <button class="btn peligro hidden" id="hQuitarObj">Quitar objetivo</button>
+</div></div>
 <div class="toast hidden" id="toast"></div>
 
 <script>
@@ -296,6 +320,9 @@ function resumen(id) {
     total += casillasDia(l); if (l.length === reto.habitos.length) perfectos++;
     if (alcanzado === null && total >= reto.meta) alcanzado = f;
   }
+  // Al terminar el reto se suman las casillas extra por acercarse al objetivo de peso.
+  const fin = sumaDias(reto.inicio, reto.dias - 1), extraPeso = hoyRef() > fin ? bonusPeso(id) : 0;
+  if (extraPeso) { total += extraPeso; if (alcanzado === null && total >= reto.meta) alcanzado = fin; }
   // racha de días perfectos hasta hoy (si hoy aún no está completo, cuenta desde ayer)
   let racha = 0, f = hoyRef();
   if ((m[f] || []).length !== reto.habitos.length) f = sumaDias(f, -1);
@@ -428,28 +455,54 @@ function linea(svg, vals, color, conPuntos) {
   svg.innerHTML = `<polyline fill="none" stroke="${color}" stroke-width="${conPuntos ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => p.join(',')).join(' ')}"/>` +
     (conPuntos ? pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${color}"/>`).join('') : '');
 }
-let pesoFechaTocada = false;
+const bonusPeso = id => { const o = reto.objetivos?.[id]; return o && o.p != null ? Math.round(o.p * 10) : 0; };
 function pintarPeso() {
-  const mios = reto.pesos?.[yo().id] || [];
-  if (!pesoFechaTocada) $('pFecha').value = hoyLocal();
-  $('pFecha').max = hoyLocal();
-  $('pPublico').checked = !!reto.pesoPublico?.[yo().id];
+  const yoId = yo().id, mios = reto.pesos?.[yoId] || [], obj = reto.objetivos?.[yoId];
+  $('pPublico').checked = !!reto.pesoPublico?.[yoId];
   const ult = mios[mios.length - 1], pri = mios[0];
   $('pKpis').innerHTML = mios.length && ult.kg != null ? `<div><b>${kgTxt(pri.kg)}</b><span>Inicio · ${corta(pri.f)}</span></div><div><b>${kgTxt(ult.kg)}</b><span>Ahora · ${corta(ult.f)}</span></div><div><b class="dif ${ult.d < 0 ? 'baja' : ult.d > 0 ? 'sube' : ''}">${difTxt(ult.d)}</b><span>Cambio</span></div>` : '';
+  $('pObj').innerHTML = obj ? `<div class="obj"><div class="top"><span>🎯 Objetivo: ${kgTxt(obj.kg)} kg</span><span class="bonus">+${bonusPeso(yoId)} casillas</span></div>
+    <div class="bar"><i style="width:${Math.round((obj.p || 0) * 100)}%"></i></div>
+    <div class="muted" style="margin-top:6px">${obj.p == null ? 'Apunta tu peso para empezar a contar.' : obj.falta != null && Math.abs(obj.falta) >= 0.1 && obj.p < 1 ? `Te faltan ${kgTxt(Math.abs(obj.falta))} kg · ${Math.round(obj.p * 100)}% del camino` : '¡Objetivo conseguido! 💪'}</div></div>`
+    : '<p class="muted">Ponte un objetivo de peso para competir por las casillas extra del final.</p>';
+  $('bObjetivo').textContent = obj ? '🎯 Cambiar objetivo' : '🎯 Poner objetivo';
   const g = $('pGraf'); g.classList.toggle('hidden', mios.length < 2);
   if (mios.length >= 2) { g.innerHTML = '<svg></svg>'; linea(g.firstChild, mios.map(p => p.kg), '#c6ff3d', true); }
   $('pLista').innerHTML = mios.length ? mios.slice().reverse().slice(0, 8).map(p => `<div class="fila"><span class="nm">${corta(p.f)}</span><span class="dif">${kgTxt(p.kg)} kg</span><button type="button" class="x" data-borrar-peso="${p.f}" aria-label="Borrar">✕</button></div>`).join('')
     : '<p class="muted">Apunta tu peso de hoy para empezar. Lo ideal es pesarse una vez por semana, el mismo día y a la misma hora.</p>';
-  const filas = Object.entries(reto.miembros).map(([id, m]) => ({id, ...m, ps: reto.pesos?.[id] || []}))
-    .sort((a, b) => (a.ps.length ? a.ps[a.ps.length - 1].d : 99) - (b.ps.length ? b.ps[b.ps.length - 1].d : 99));
+  const filas = Object.entries(reto.miembros).map(([id, m]) => ({id, ...m, ps: reto.pesos?.[id] || [], o: reto.objetivos?.[id]}))
+    .sort((a, b) => (b.o?.p ?? -1) - (a.o?.p ?? -1));
   $('pGrupo').innerHTML = filas.map(m => {
     const u = m.ps[m.ps.length - 1];
-    const extra = u ? `${u.kg != null ? kgTxt(u.kg) + ' kg · ' : ''}${corta(u.f)}` : 'Sin pesos apuntados';
-    return `<div class="fila"><span class="av" style="--c:${esc(m.color)}">${esc(m.emoji)}</span><span class="nm">${esc(m.nombre)} ${m.id === yo().id ? '<span class="yo">(tú)</span>' : ''}<br><span class="yo">${extra}</span></span>
-      ${m.ps.length > 1 ? `<svg class="spark" data-spark="${esc(m.id)}"></svg>` : ''}<span class="dif ${u && u.d < 0 ? 'baja' : u && u.d > 0 ? 'sube' : ''}">${u ? difTxt(u.d) : '—'}</span></div>`;
+    const extra = m.o ? (m.o.p == null ? 'Sin pesos apuntados' : `${Math.round(m.o.p * 100)}% del camino${m.o.kg != null ? ' · objetivo ' + kgTxt(m.o.kg) + ' kg' : ''}`) : (u ? 'Sin objetivo' : 'Sin pesos ni objetivo');
+    return `<div class="fila"><span class="av" style="--c:${esc(m.color)}">${esc(m.emoji)}</span><span class="nm">${esc(m.nombre)} ${m.id === yo().id ? '<span class="yo">(tú)</span>' : ''}<br><span class="yo">${extra}${u ? ' · ' + difTxt(u.d) : ''}</span>
+      ${m.o ? `<div class="bar" style="margin-top:6px;height:6px"><i style="width:${Math.round((m.o.p || 0) * 100)}%;background:${esc(m.color)}"></i></div>` : ''}</span>
+      <span class="dif baja">${m.o ? '+' + bonusPeso(m.id) : '—'}</span></div>`;
   }).join('');
-  document.querySelectorAll('[data-spark]').forEach(svg => { const m = reto.miembros[svg.dataset.spark]; linea(svg, (reto.pesos[svg.dataset.spark] || []).map(p => p.d), m?.color || '#fff', false); });
 }
+
+// Hoja para apuntar peso u objetivo con una barra que se arrastra.
+let hojaModo = 'peso';
+function pintarValor() {
+  const r = $('hRango'), v = parseFloat(r.value);
+  $('hVal').textContent = kgTxt(v);
+  r.style.setProperty('--pct', ((v - r.min) / (r.max - r.min) * 100) + '%');
+}
+function abrirHoja(modo) {
+  hojaModo = modo;
+  const mios = reto.pesos?.[yo().id] || [], ult = mios[mios.length - 1], obj = reto.objetivos?.[yo().id];
+  const base = modo === 'objetivo' ? (obj?.kg ?? (ult?.kg != null ? ult.kg - 3 : 75)) : (ult?.kg ?? obj?.kg ?? 75);
+  const centro = ult?.kg ?? base, r = $('hRango');
+  r.min = Math.max(30, Math.floor(centro - 20)); r.max = Math.min(300, Math.ceil(centro + 20)); r.value = base;
+  $('hMin').textContent = r.min + ' kg'; $('hMax').textContent = r.max + ' kg';
+  $('hTit').textContent = modo === 'objetivo' ? '🎯 Tu objetivo de peso' : '⚖︎ Apuntar peso';
+  $('hSub2').textContent = modo === 'objetivo' ? 'Arrastra la barra hasta el peso al que quieres llegar al final del reto.' : 'Arrastra la barra o usa − y + para afinar.';
+  $('hFechaBox').classList.toggle('hidden', modo === 'objetivo');
+  $('hFecha').value = hoyLocal(); $('hFecha').max = hoyLocal();
+  $('hQuitarObj').classList.toggle('hidden', !(modo === 'objetivo' && obj));
+  pintarValor(); $('hoja').classList.remove('hidden');
+}
+const cerrarHoja = () => $('hoja').classList.add('hidden');
 
 function pintarInicio() {
   document.querySelectorAll('.emojis').forEach(el => {
@@ -559,12 +612,24 @@ $('mQuitar').onclick = async () => {
   catch (err) { toast(err.message); }
 };
 
-$('pFecha').onchange = () => { pesoFechaTocada = true; };
-$('fPeso').onsubmit = async e => {
-  e.preventDefault(); const b = e.target.querySelector('button[type=submit]'); b.disabled = true;
-  try { const r = await api('/focus/peso', {code: mem.activo, id: yo().id, token: yo().token, fecha: $('pFecha').value, kg: $('pKg').value});
-    $('pKg').value = ''; $('pKg').blur(); aplicar(r.reto); toast('⚖︎ Peso guardado'); }
-  catch (err) { toast(err.message); } finally { b.disabled = false; }
+$('bApuntar').onclick = () => abrirHoja('peso');
+$('bObjetivo').onclick = () => abrirHoja('objetivo');
+$('hRango').oninput = pintarValor;
+const paso = d => { const r = $('hRango'); r.value = Math.min(+r.max, Math.max(+r.min, Math.round((parseFloat(r.value) + d) * 10) / 10)); pintarValor(); };
+$('hMenos').onclick = () => paso(-0.1); $('hMas').onclick = () => paso(0.1);
+$('hCancelar').onclick = cerrarHoja;
+$('hoja').onclick = e => { if (e.target.id === 'hoja') cerrarHoja(); };
+$('hGuardar').onclick = async () => {
+  const b = $('hGuardar'); b.disabled = true; const kg = $('hRango').value;
+  try {
+    const r = hojaModo === 'objetivo'
+      ? await api('/focus/objetivo', {code: mem.activo, id: yo().id, token: yo().token, kg})
+      : await api('/focus/peso', {code: mem.activo, id: yo().id, token: yo().token, fecha: $('hFecha').value, kg});
+    cerrarHoja(); aplicar(r.reto); toast(hojaModo === 'objetivo' ? '🎯 Objetivo guardado' : '⚖︎ Peso guardado');
+  } catch (err) { toast(err.message); } finally { b.disabled = false; }
+};
+$('hQuitarObj').onclick = async () => {
+  try { const r = await api('/focus/objetivo', {code: mem.activo, id: yo().id, token: yo().token, kg: null}); cerrarHoja(); aplicar(r.reto); } catch (err) { toast(err.message); }
 };
 $('pLista').onclick = async e => {
   const b = e.target.closest('[data-borrar-peso]'); if (!b) return;
