@@ -703,6 +703,109 @@ $('bCopTitulo').onclick = () => copiar('aTitulo', 'Título copiado');
 $('bCopDesc').onclick = () => copiar('aDesc', 'Descripción copiada');
 $('bCerrarAnuncio').onclick = () => cerrar('hAnuncio');
 
+// ---------- entender frases en el propio móvil (instantáneo, sin internet) ----------
+const NUM_PAL = {cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiuno: 21, veintiuna: 21, veintiun: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25,
+  veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100,
+  doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300};
+// Convierte números dichos con palabras en cifras: «setenta y cinco» → 75, «cuarenta y dos y dos tercios» → «42 2/3»
+function numerosEnCifras(t) {
+  const pal = t.split(' '), out = [];
+  for (let i = 0; i < pal.length; i++) {
+    let w = pal[i];
+    if (!(w in NUM_PAL)) { out.push(w); continue; }
+    let n = NUM_PAL[w], j = i + 1;
+    if (n >= 100 && pal[j] in NUM_PAL && NUM_PAL[pal[j]] < 100) { n += NUM_PAL[pal[j]]; j++; }
+    if (n % 100 >= 30 && n % 10 === 0 && pal[j] === 'y' && pal[j + 1] in NUM_PAL && NUM_PAL[pal[j + 1]] < 10 && NUM_PAL[pal[j + 1]] > 0) { n += NUM_PAL[pal[j + 1]]; j += 2; }
+    out.push(String(n)); i = j - 1;
+  }
+  return out.join(' ')
+    .replace(/(\d+) y (?:dos tercios|2 tercios)/g, '$1 2/3').replace(/(\d+) y (?:un tercio|1 tercio)/g, '$1 1/3').replace(/(\d+) y medio/g, '$1 1/2')
+    .replace(/(\d+)[.,](\d+)/g, (m, a, b) => b === '5' ? `${a} 1/2` : b.startsWith('6') ? `${a} 2/3` : b.startsWith('3') ? `${a} 1/3` : m);
+}
+const COLOR_PAL = [
+  [/\b(light ?blue|azul(?:es)? clar\w*|celeste\w*|azul(?:es)? cielo|baby ?blue|blue fusion)\b/, 'Light Blue'],
+  [/\b(navy|azul(?:es)? marino\w*|marino\w*|azul(?:es)? oscur\w*|collegiate navy)\b/, 'Navy'],
+  [/\b(negr[oa]s?|black|core black)\b/, 'Negro'],
+  [/\b(gris(?:es)?|grey|gray|alumin\w*|carbon)\b/, 'Gris'],
+  [/\b(blanc[oa]s?|white|wonder white)\b/, 'Blanco'],
+  [/\b(beige|crema|arena|clay|cream)\b/, 'Beige / crema'],
+  [/\b(marr[oó]n(?:es)?|brown|earth strata|chocolate|camel)\b/, 'Marrón'],
+  [/\b(granate\w*|burdeos|maroon|espa[ñn]a)\b/, 'Granate'],
+  [/\b(verdes?|green)\b/, 'Verde'],
+  [/\b(rosa\w*|pink)\b/, 'Rosa'],
+  [/\b(roj[oa]s?|red|scarlet)\b/, 'Rojo'],
+  [/\b(amarill\w*|yellow)\b/, 'Amarillo'],
+  [/\b(morad\w*|violeta\w*|lila\w*|purple)\b/, 'Morado'],
+  [/\b(naranja\w*|orange)\b/, 'Naranja'],
+  [/\b(multicolor\w*)\b/, 'Multicolor'],
+];
+const VERBO_RE = /\b(he vendido|vend[ií]\w*|vend(?:o|emos|imos|ieron)|se (?:han |ha )?vendido|me (?:han )?compra\w*|he comprado|compr[ée]\w*|compr(?:o|amos)|he pillado|pill[ée]|me (?:han )?llegado|he cogido|cog[ií]|he (?:subido|publicado|puesto)|sub[ií]|publiqu[ée]|publicad\w*|subid\w*|he (?:bajado|subido|cambiado|rebajado)|baj[ée]|rebaj[ée]|cambi[ée])\b/g;
+function tipoDeVerbo(v, resto) {
+  if (/me (?:han )?compra/.test(v)) return 'venta';
+  if (/vend/.test(v)) return 'venta';
+  if (/compr|pill|llegado|cog/.test(v)) return 'compra';
+  if (/baj|rebaj|cambi/.test(v) || (/(?:he )?sub/.test(v) && /\bprecio\b/.test(resto))) return 'precio';
+  return 'publicar';
+}
+function tallaCercana(x) {
+  let mejor = null, d = 9;
+  for (const t of TALLAS) { const dd = Math.abs(tallaNum(t) - x); if (dd <= d + 1e-9) { d = dd; mejor = t; } }
+  return d <= 0.5 ? mejor : null;
+}
+function entenderLocal(frase) {
+  let t = ' ' + sinTildes(frase.toLowerCase()).replace(/€/g, ' euros ').replace(/[¿?¡!;:"«»()]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  t = ' ' + numerosEnCifras(t.trim().replace(/,(?=\s)/g, ' ,')) + ' ';
+  const hoyF = hoy(), menos = n => { const d = new Date(hoyF + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  // Trocear por verbos de acción
+  const verbos = [...t.matchAll(VERBO_RE)];
+  if (!verbos.length) return null;
+  // Fechas dichas («hoy», «ayer», «anteayer»): cada una va con el verbo de su trozo, o con el siguiente si va justo delante («y hoy he comprado»)
+  const fechaVerbo = new Array(verbos.length).fill(null);
+  for (const m of t.matchAll(/\b(anteayer|ayer|hoy)\b/g)) {
+    const f = m[1] === 'anteayer' ? menos(2) : m[1] === 'ayer' ? menos(1) : hoyF;
+    let k = verbos.findIndex(v => v.index > m.index && v.index - m.index <= 14);
+    if (k < 0) { k = 0; verbos.forEach((v, i) => { if (v.index <= m.index) k = i; }); }
+    fechaVerbo[k] = f;
+  }
+  let fechaGeneral = hoyF;
+  const acciones = [];
+  verbos.forEach((v, k) => {
+    const trozo = t.slice(v.index, k + 1 < verbos.length ? verbos[k + 1].index : t.length);
+    const tipo = tipoDeVerbo(v[0], trozo);
+    const fecha = fechaVerbo[k] || fechaGeneral;
+    fechaGeneral = fecha;
+    let color = null; for (const [re, c] of COLOR_PAL) if (re.test(trozo)) { color = c; break; }
+    // Tallas: «de la 42», «talla 43», «del 41 y 1/3», «la 42, la 43 y la 44»
+    const tallas = [];
+    for (const m of trozo.matchAll(/\b(?:de la|del|de|la|el|talla|tallas|numero|n[uú]mero|en la|en el)\s+(\d{2}(?: [12]\/[23])?)(?!\s*(?:euros?|eur|pavos|e\b|€))/g)) {
+      const x = tallaNum(m[1]); if (x >= 28 && x <= 48.5) { const tt = tallaCercana(x); if (tt && !tallas.includes(tt)) tallas.push(tt); }
+    }
+    // Dinero
+    const din = re => { const m = trozo.match(re); return m ? num(m[1]) : null; };
+    const gastos = din(/(?:pague|pagado|me costo el envio|envio de|de envio|envio|gastos de|gastos)\D{0,12}?(\d+(?:[.,]\d+)?)\s*(?:euros?|eur|pavos)?\s*(?:de envio|del envio|de gastos)?/) ?? din(/(\d+(?:[.,]\d+)?)\s*(?:euros?|eur|pavos)?\s*de (?:envio|gastos)/);
+    let precio = din(/\b(?:por|en|a|precio de|precio|cada una a|cada uno a)\s+(\d+(?:[.,]\d+)?)(?!\s*(?:de envio|de gastos))(?:\s*(?:euros?|eur|pavos|€))?/);
+    if (precio == null) precio = din(/(\d+(?:[.,]\d+)?)\s*(?:euros?|eur|pavos)/);
+    if (precio != null && tallas.length && tallas.some(tt => tallaNum(tt) === precio) && !/(euros?|eur|pavos)/.test(trozo)) precio = null;
+    // Cantidad en compras: «tres navy», «3 pares», o tantas como tallas
+    let cantidad = 1;
+    const mc = trozo.match(/\b(\d{1,2})\s+(?:pares|par|zapatillas|spezial|unidades|light|navy|negr|gris|blanc|beige|crema|marr|granate|verde|rosa|roj|amarill|morad|naranja|azul)/);
+    if (mc && +mc[1] < 25) cantidad = +mc[1];
+    const base = {tipo, color, nombre: /\bespa[nñ]a\b/.test(trozo) ? 'España' : null, precio: null, coste: null, gastos: null, cantidad: 1, fecha, id: null};
+    if (tipo === 'compra') {
+      const coste = precio;
+      if (tallas.length > 1) tallas.forEach(tt => acciones.push({...base, talla: tt, coste, cantidad: 1}));
+      else acciones.push({...base, talla: tallas[0] || null, coste, cantidad});
+    } else {
+      const lista = tallas.length ? tallas : [null];
+      lista.forEach(tt => acciones.push({...base, talla: tt, precio, gastos: tipo === 'venta' ? gastos : null}));
+    }
+  });
+  // ¿Se ha entendido de verdad? Cada acción necesita color o talla, y la venta/publicación/precio su precio.
+  const ok = acciones.length && acciones.every(a => (a.color || a.talla) && (a.tipo === 'compra' || a.precio != null));
+  return ok ? acciones : null;
+}
+
 // ---------- apuntar hablando (voz → IA del servidor → acciones) ----------
 const TIPO_ACC = {venta: ['💸', 'Venta'], compra: ['🛒', 'Compra'], publicar: ['📢', 'Publicada en Vinted'], precio: ['🏷️', 'Nuevo precio']};
 let grabador = null, trozos = [], relojVoz = null, inicioVoz = 0, accionesVoz = [], subidoVoz = false;
@@ -765,11 +868,23 @@ async function grabarAudio() {
   const tic = () => { const s = Math.round((Date.now() - inicioVoz) / 1000); $('vozEstado').textContent = `Te escucho… ${s} s · pulsa para terminar`; if (s >= 45) grabador.stop(); };
   tic(); relojVoz = setInterval(tic, 500);
 }
+function mostrarAcciones(texto, acciones, respuesta) {
+  accionesVoz = acciones.map(a => ({...a, coste: a.coste ?? null}));
+  accionesVoz.forEach(a => { if (a.coste == null) a.coste = costeHabitual(a.color); });
+  $('vozDicho').innerHTML = `<div class="muted" style="font-size:13px">Has dicho</div>«${esc(texto)}»${respuesta ? `<div style="margin-top:6px;color:var(--acc)">${esc(respuesta)}</div>` : ''}`;
+  pintarAccionesVoz(); vozPantalla(true);
+}
 async function enviarVoz(cuerpo, dicho) {
-  const t0 = Date.now(), base = (dicho ? '«' + dicho + '»\n' : '') + (cuerpo.audio ? '🎧 Pasando tu voz a texto…' : '🧠 Entendiendo lo que has dicho…');
+  // 1) Primero intento entenderlo aquí mismo: es instantáneo y no depende de internet.
+  if (cuerpo.texto) {
+    let local = null; try { local = entenderLocal(cuerpo.texto); } catch {}
+    if (local) { mostrarAcciones(cuerpo.texto, local, '⚡ Entendido al instante. Revisa y pulsa «Guardar».'); return; }
+  }
+  // 2) Si la frase es rara, se la paso a la IA del servidor.
+  const t0 = Date.now(), base = (dicho ? '«' + dicho + '»\n' : '') + (cuerpo.audio ? '🎧 Pasando tu voz a texto…' : '🧠 Frase difícil: se la paso a la IA…');
   const reloj = setInterval(() => { $('vozEstado').textContent = `${base} ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
   $('vozEstado').textContent = base; $('bGrabar').disabled = true;
-  const corte = new AbortController(), limite = setTimeout(() => corte.abort(), 60000);
+  const corte = new AbortController(), limite = setTimeout(() => corte.abort(), 25000);
   try {
     if (!subidoVoz) { await subir(); subidoVoz = true; }
     const contexto = {hoy: hoy(), stock: stock().map(p => ({id: p.id, color: p.color || '', talla: p.talla || '', nombre: p.modelo || '', precio: p.precio ?? null, publicada: !!p.fPub}))};
@@ -777,11 +892,10 @@ async function enviarVoz(cuerpo, dicho) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { $('vozEstado').textContent = j.error || 'No se pudo conectar con el servidor.'; return; }
     if (typeof j.texto !== 'string') { $('vozEstado').textContent = 'La voz aún no está activada en tu servidor. En cuanto se active, funcionará.'; return; }
-    accionesVoz = (j.acciones || []).map(a => ({...a, coste: a.coste ?? null}));
-    accionesVoz.forEach(a => { if (a.coste == null) a.coste = costeHabitual(a.color); });
-    $('vozDicho').innerHTML = `<div class="muted" style="font-size:13px">Has dicho</div>«${esc(j.texto || '')}»${j.respuesta ? `<div style="margin-top:6px;color:var(--acc)">${esc(j.respuesta)}</div>` : ''}`;
-    pintarAccionesVoz(); vozPantalla(true);
-  } catch (e) { $('vozEstado').textContent = e.name === 'AbortError' ? 'Está tardando demasiado. Prueba otra vez o escríbelo abajo.' : 'Sin conexión. Inténtalo cuando tengas internet.'; }
+    let acc = j.acciones || [];
+    if (!acc.length) { let l = null; try { l = entenderLocal(j.texto); } catch {} if (l) acc = l; }
+    mostrarAcciones(j.texto || '', acc, j.respuesta);
+  } catch (e) { $('vozEstado').textContent = e.name === 'AbortError' ? 'La IA está tardando demasiado. Dilo más sencillo, por ejemplo: «He vendido las Navy de la 43 por 70».' : 'Sin conexión. Inténtalo cuando tengas internet.'; }
   finally { clearInterval(reloj); clearTimeout(limite); $('bGrabar').disabled = false; }
 }
 function costeHabitual(color) {
