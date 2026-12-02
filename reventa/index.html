@@ -278,7 +278,7 @@ function pintarVendidas() {
 }
 // ---------- guía de marcas (investigación de mercado, diciembre 2026) ----------
 // Precios en euros, orientativos para Vinted España. «compra» = lo máximo que conviene pagar para que salga rentable.
-const GUIA_FECHA = 'diciembre de 2026';
+const GUIA_FECHA = '2 de diciembre de 2026';
 const ROT = {mx: 'Rotación muy alta', al: 'Rotación alta', me: 'Rotación media'};
 const GUIA = [
   {m: 'The North Face', rot: 'al', rango: '35–90 €', nota: 'Muy buscada por la moda «gorpcore» y en invierno. Hay poca oferta en buen estado.', modelos: [
@@ -346,7 +346,7 @@ function pintarMarcas() {
     ${b.modelos.map(x => `<div class="modelo"><div class="fila1"><b>${esc(x.n)}</b><span>${esc(x.v)}</span></div><p>${esc(x.p)}</p>
       <a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver en Vinted ↗</a><span class="compra">Págalo ${esc(x.c)}</span></div>`).join('')}</div>`).join('')
     : '<div class="card"><p class="muted" style="margin:0">Elige al menos una marca.</p></div>';
-  $('fuenteMarcas').textContent = `Datos de estudios de mercado de Vinted y de reventa, actualizados en ${GUIA_FECHA}. Los precios cambian: pídeme que los actualice cuando quieras.`;
+  $('fuenteMarcas').textContent = `Datos de estudios de mercado de Vinted y de reventa, se actualizan cada mañana. Última actualización: ${GUIA_FECHA}.`;
 }
 $('chipsMarcas').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return;
   marcasSel.has(b.dataset.m) ? marcasSel.delete(b.dataset.m) : marcasSel.add(b.dataset.m);
