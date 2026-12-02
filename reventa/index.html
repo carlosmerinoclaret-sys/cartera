@@ -11,9 +11,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Reventa</title>
+<title>Spezial · Reventa</title>
 <style>
-/* VOICE: libreta de un revendedor, directa y rápida de usar en el móvil.
+/* VOICE: libreta de un revendedor de Adidas Spezial, directa y rápida de usar en el móvil.
    IDEA: la etiqueta colgante de una prenda (coste → precio → beneficio).
    PICTURE: el beneficio del mes en grande y la lista de prendas con su etiqueta.
    COLOUR and TYPE: negro, tarjetas grafito, verde pastel para el dinero; letra redondeada del sistema.
@@ -120,7 +120,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
 </style>
 </head>
 <body>
-<header><div><h1>Reventa</h1><div class="sub" id="sub">Tu negocio en Vinted</div></div><div class="acciones"><button class="mas calc" id="bCalc" aria-label="¿Me compensa comprarla?">🧮</button><button class="mas" id="bAnadir" aria-label="Añadir prenda">+</button></div></header>
+<header><div><h1>Spezial</h1><div class="sub" id="sub">Tu reventa de Spezial</div></div><div class="acciones"><button class="mas calc" id="bCalc" aria-label="¿Me compensa comprarlas?">🧮</button><button class="mas" id="bAnadir" aria-label="Añadir par">+</button></div></header>
 <main>
   <!-- Resumen -->
   <section id="vResumen">
@@ -128,11 +128,11 @@ nav button.on{background:var(--card2);color:var(--acc)}
       <div class="muted" style="margin-top:8px" id="benMesSub"></div></div>
     <div class="kpis" id="kpis"></div>
     <div class="card" style="margin-top:12px"><h2>Lo que mejor te funciona</h2>
-      <div class="seg" id="segAgrupar"><button data-g="marca" class="on">Marca</button><button data-g="tipo">Tipo</button><button data-g="talla">Talla</button><button data-g="origen">Origen</button><button data-g="color">Color</button></div>
+      <div class="seg" id="segAgrupar"><button data-g="tipo" class="on">Modelo</button><button data-g="color">Color</button><button data-g="talla">Talla</button><button data-g="origen">Origen</button></div>
       <div id="ranking"></div></div>
-    <div class="card"><h2>¿Cuánto tarda en venderse?</h2>
-      <p class="muted" style="margin-top:0">Media de días desde que la publicas hasta que se vende, con tus propias ventas. Lo de arriba es lo que antes vuelve en dinero.</p>
-      <div class="seg" id="segDias"><button data-g="marca" class="on">Marca</button><button data-g="tipo">Tipo</button><button data-g="color">Color</button></div>
+    <div class="card"><h2>¿Cuánto tardan en venderse?</h2>
+      <p class="muted" style="margin-top:0">Media de días desde que las publicas hasta que se venden, con tus propias ventas. Lo de arriba es lo que antes vuelve en dinero.</p>
+      <div class="seg" id="segDias"><button data-g="tipo" class="on">Modelo</button><button data-g="color">Color</button><button data-g="talla">Talla</button></div>
       <div id="tablaDias"></div></div>
     <div class="card"><h2>Paradas (más de 21 días)</h2><div id="paradas"></div></div>
   </section>
@@ -140,68 +140,79 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <section id="vStock" class="hidden"><div class="card"><h2>En venta y por publicar</h2><div id="listaStock"></div></div></section>
   <!-- Vendidas -->
   <section id="vVendidas" class="hidden"><div class="card"><h2>Vendidas</h2><div id="listaVendidas"></div></div></section>
-  <!-- Marcas -->
+  <!-- Guía Spezial -->
   <section id="vMarcas" class="hidden">
-    <div class="card"><h2>¿Qué se vende de cada marca?</h2>
-      <p class="muted" style="margin-top:0">Toca una o varias marcas. Verás sus productos más vendidos en segunda mano, a cuánto se venden y hasta cuánto pagar para ganar dinero. Con «Ver en Vinted» abres los anuncios de ese modelo ahora mismo.</p>
+    <div class="card"><h2>¿Qué Spezial se venden más?</h2>
+      <p class="muted" style="margin-top:0">Toca uno o varios modelos. Verás los colores que más se venden, a cuánto se revenden y hasta cuánto pagar para ganar dinero. Con «Ver en Vinted» abres los anuncios de ese color ahora mismo.</p>
       <div class="chips" id="chipsMarcas"></div></div>
     <div id="infoMarcas"></div>
     <div class="card"><h2>¿Qué colores se venden más?</h2>
-      <p class="muted" style="margin-top:0">Elige el tipo de prenda: el color que mejor se vende cambia mucho de unas zapatillas a un polo.</p>
+      <p class="muted" style="margin-top:0">Elige el modelo: no se mueve igual una Handball clásica que una de selección o una de niño.</p>
       <div class="chips" id="chipsTipoColor" style="margin-bottom:12px"></div>
       <div class="seg" id="segColores"><button data-g="guia" class="on">Guía</button><button data-g="mios">Mis ventas</button></div>
       <div id="infoColores"></div></div>
+    <div class="card"><h2>¿Qué tallas se venden más?</h2>
+      <div class="seg" id="segTallas"><button data-g="guia" class="on">Guía</button><button data-g="mios">Mis ventas</button></div>
+      <div id="infoTallas"></div></div>
+    <div class="card"><h2>¿Son originales? Compruébalo antes de pagar</h2><ul class="consejos" style="padding-left:18px;margin:0">
+      <li><b>Etiqueta interior</b>: el código de artículo (tipo IE5897) tiene que coincidir con el de la caja y corresponder a ese color en la web de adidas. Letras nítidas y sin faltas.</li>
+      <li><b>Ante</b> suave y de color uniforme; <b>costuras</b> rectas, sin hilos sueltos ni pegamento.</li>
+      <li><b>Detalles Spezial</b>: trébol Spezial en la lengüeta y la palabra SPEZIAL en dorado en el lateral, bien impresa.</li>
+      <li><b>Suela</b> de goma con el trébol bien marcado y sin rebabas.</li>
+      <li><b>Precio</b>: unas Spezial nuevas a 20–30 € en Hacoo, AliExpress o similares son casi siempre réplicas. Venderlas en Vinted es ilegal y te pueden cerrar la cuenta.</li>
+      <li>Para comprar originales baratas: rebajas y outlet de adidas, Futbol Emotion, El Corte Inglés, Black Friday en JD o Footpatrol, y Vinted o Wallapop cuando alguien las pone por debajo de su precio.</li>
+    </ul></div>
     <div class="card"><h2>Reglas que funcionan</h2><ul class="consejos" style="padding-left:18px;margin:0">
-      <li>Para ganar dinero de verdad, vende al menos a <b>2,5 veces</b> lo que te costó.</li>
-      <li>Compara con anuncios <b>vendidos</b> recientes, no con los que llevan meses publicados.</li>
-      <li>Las tallas <b>M–XL</b> en ropa y <b>EU 42–44</b> en zapatillas son las que antes se venden.</li>
-      <li>Logo visible en la primera foto, luz natural y mínimo 5 fotos.</li>
-      <li>Publica 2–3 prendas al día. Las mejores horas: domingo desde las 18:00 y entre semana de 19:00 a 22:00.</li>
-      <li>Si en 7 días no se vende, rebájala un 10–15 % o vuelve a subirla.</li>
-      <li>Abrigos y chaquetas se venden mucho más de septiembre a enero: es el momento de la ropa de abrigo.</li>
+      <li>Gana al menos <b>15–20 € por par</b> después de gastos; si no, no compensa el tiempo.</li>
+      <li>Compara con anuncios <b>vendidos</b> recientes del mismo color y talla, no con los que llevan meses publicados.</li>
+      <li>Primera foto: el lateral con las tres rayas y el SPEZIAL dorado. Añade la etiqueta interior, la suela y la caja.</li>
+      <li>Pon en la descripción que <b>tallan algo grandes</b>: evitas devoluciones.</li>
+      <li>Publica el domingo desde las 18:00 y entre semana de 19:00 a 22:00.</li>
+      <li>Si en 7 días no se venden, rebájalas un 5–10 % o vuelve a subirlas.</li>
+      <li>Compra en rebajas (enero, verano) y en Black Friday: es cuando sale el margen.</li>
     </ul><p class="muted" style="margin-bottom:0" id="fuenteMarcas"></p></div>
   </section>
   <!-- Ajustes -->
   <section id="vAjustes" class="hidden">
     <div class="card"><h2>Copia en la nube</h2>
-      <p class="muted" style="margin-top:0">Tus prendas se guardan en tu servidor con este código. Guárdalo: con él recuperas todo en otro móvil.</p>
+      <p class="muted" style="margin-top:0">Tus pares se guardan en tu servidor con este código. Guárdalo: con él recuperas todo en otro móvil.</p>
       <div class="codigo" id="miClave"></div><button class="btn sec" id="bCopiarClave">Copiar código</button>
       <label for="otraClave">¿Vienes de otro móvil? Pega aquí tu código</label><input id="otraClave" autocomplete="off" autocapitalize="off">
       <button class="btn sec" id="bUsarClave">Recuperar mis datos</button>
       <p class="estado" id="estadoSync"></p></div>
-    <div class="card"><h2>Exportar</h2><p class="muted" style="margin-top:0">Copia tus prendas en formato de tabla (CSV) para pegarlas en Excel o Google Sheets.</p><button class="btn sec" id="bCsv">Copiar CSV</button></div>
+    <div class="card"><h2>Exportar</h2><p class="muted" style="margin-top:0">Copia tus pares en formato de tabla (CSV) para pegarlos en Excel o Google Sheets.</p><button class="btn sec" id="bCsv">Copiar CSV</button></div>
   </section>
 </main>
 <nav>
-  <button data-v="vResumen" class="on">Resumen</button><button data-v="vStock">Stock</button><button data-v="vVendidas">Vendidas</button><button data-v="vMarcas">Marcas</button><button data-v="vAjustes">Ajustes</button>
+  <button data-v="vResumen" class="on">Resumen</button><button data-v="vStock">Stock</button><button data-v="vVendidas">Vendidas</button><button data-v="vMarcas">Guía</button><button data-v="vAjustes">Ajustes</button>
 </nav>
 
-<!-- Hoja: añadir / editar prenda -->
+<!-- Hoja: añadir / editar par -->
 <div class="hoja hidden" id="hPrenda"><form class="panel" id="fPrenda">
-  <h3 id="tPrenda">Nueva prenda</h3>
-  <div class="dos"><div><label for="fMarca">Marca</label><input id="fMarca" list="marcas" required maxlength="40"></div>
-    <div><label for="fTipo">Tipo</label><select id="fTipo"></select></div></div>
-  <label for="fModelo">Modelo o descripción</label><input id="fModelo" maxlength="60" placeholder="Ej. sudadera logo bordado gris">
-  <div class="dos"><div><label for="fTalla">Talla</label><input id="fTalla" maxlength="10" placeholder="M, 42…"></div>
-    <div><label for="fEstado">Estado</label><select id="fEstado"><option>Nuevo con etiquetas</option><option>Nuevo sin etiquetas</option><option>Muy bueno</option><option>Bueno</option><option>Satisfactorio</option></select></div></div>
+  <h3 id="tPrenda">Nuevo par</h3>
+  <div class="dos"><div><label for="fTipo">Modelo</label><select id="fTipo"></select></div>
+    <div><label for="fTalla">Talla (EU)</label><select id="fTalla"></select></div></div>
   <label>Color</label><div class="chips colores" id="fColor"></div>
-  <div class="dos"><div><label for="fOrigen">Dónde la compraste</label><input id="fOrigen" list="origenes" maxlength="30"></div>
-    <div><label for="fCoste">Te costó (€)</label><input id="fCoste" inputmode="decimal" required placeholder="0,00"></div></div>
+  <label for="fModelo">Nombre del color en la caja (opcional)</label><input id="fModelo" maxlength="60" placeholder="Ej. Light Blue / Gum, España…">
+  <div class="dos"><div><label for="fEstado">Estado</label><select id="fEstado"></select></div>
+    <div><label for="fCodigo">Código de artículo</label><input id="fCodigo" maxlength="12" autocapitalize="characters" placeholder="Ej. IE5897"></div></div>
+  <div class="dos"><div><label for="fOrigen">Dónde las compraste</label><input id="fOrigen" list="origenes" maxlength="30"></div>
+    <div><label for="fCoste">Te costaron (€)</label><input id="fCoste" inputmode="decimal" required placeholder="0,00"></div></div>
   <div class="dos"><div><label for="fFCompra">Fecha de compra</label><input id="fFCompra" type="date"></div>
-    <div><label for="fFPub">Publicada en Vinted</label><input id="fFPub" type="date"></div></div>
+    <div><label for="fFPub">Publicadas en Vinted</label><input id="fFPub" type="date"></div></div>
   <label for="fPrecio">Precio en Vinted (€)</label><input id="fPrecio" inputmode="decimal" placeholder="0,00">
-  <div class="resumen"><span>Beneficio si se vende a ese precio</span><span id="fBen">—</span></div>
+  <div class="resumen"><span>Beneficio si se venden a ese precio</span><span id="fBen">—</span></div>
   <button type="button" class="btn sec" id="bAnuncio">📝 Crear anuncio para Vinted</button>
   <div class="dos"><button type="button" class="btn sec" id="bCancelar">Cancelar</button><button type="submit" class="btn">Guardar</button></div>
-  <div id="accionesEditar" class="hidden"><button type="button" class="btn" id="bVender">💸 Marcar como vendida</button><button type="button" class="btn sec hidden" id="bNoVendida">Deshacer venta</button><button type="button" class="btn peligro" id="bBorrar">Borrar prenda</button></div>
+  <div id="accionesEditar" class="hidden"><button type="button" class="btn" id="bVender">💸 Marcar como vendidas</button><button type="button" class="btn sec hidden" id="bNoVendida">Deshacer venta</button><button type="button" class="btn peligro" id="bBorrar">Borrar par</button></div>
 </form></div>
 
 <!-- Hoja: vender -->
 <div class="hoja hidden" id="hVender"><form class="panel" id="fVender">
   <h3>💸 Venta</h3><p class="muted" id="vNombre" style="margin:4px 0 0"></p>
-  <div class="dos"><div><label for="vPrecio">Vendida por (€)</label><input id="vPrecio" inputmode="decimal" required></div>
+  <div class="dos"><div><label for="vPrecio">Vendidas por (€)</label><input id="vPrecio" inputmode="decimal" required></div>
     <div><label for="vFecha">Fecha</label><input id="vFecha" type="date" required></div></div>
-  <label for="vGastos">Otros gastos (envío que pagas tú, bolsa…) (€)</label><input id="vGastos" inputmode="decimal" placeholder="0,00">
+  <label for="vGastos">Otros gastos (envío que pagas tú, caja…) (€)</label><input id="vGastos" inputmode="decimal" placeholder="0,00">
   <div class="resumen"><span>Beneficio</span><span id="vBen">—</span></div>
   <div class="dos"><button type="button" class="btn sec" id="bCancelarV">Cancelar</button><button type="submit" class="btn">Guardar venta</button></div>
 </form></div>
@@ -210,101 +221,94 @@ nav button.on{background:var(--card2);color:var(--acc)}
 <div class="hoja hidden" id="hAnuncio"><form class="panel" id="fAnuncio" autocomplete="off">
   <h3>📝 Anuncio para Vinted</h3>
   <p class="muted" style="margin:4px 0 0" id="aNombre"></p>
-  <div class="dos"><div><label for="aColor">Color</label><input id="aColor" maxlength="30" placeholder="Gris, azul marino…"></div>
-    <div><label for="aMedidas">Medidas</label><input id="aMedidas" maxlength="60" placeholder="Axila 56 cm, largo 70"></div></div>
-  <label for="aDetalles">Detalles o defectos (opcional)</label><input id="aDetalles" maxlength="120" placeholder="Logo bordado, pequeña mancha en la manga…">
+  <div class="dos"><div><label for="aPlantilla">Plantilla (cm, opcional)</label><input id="aPlantilla" inputmode="decimal" maxlength="5" placeholder="26,5"></div>
+    <div><label for="aCaja">Caja</label><select id="aCaja"><option value="si">Con caja original</option><option value="no">Sin caja</option></select></div></div>
+  <label for="aDetalles">Detalles o defectos (opcional)</label><input id="aDetalles" maxlength="120" placeholder="Puestas dos veces, pequeña marca en la puntera…">
   <label for="aTitulo">Título</label><textarea id="aTitulo" rows="2" maxlength="100"></textarea>
   <button type="button" class="btn sec" id="bCopTitulo">Copiar título</button>
-  <label for="aDesc">Descripción</label><textarea id="aDesc" rows="11"></textarea>
+  <label for="aDesc">Descripción</label><textarea id="aDesc" rows="12"></textarea>
   <button type="button" class="btn sec" id="bCopDesc">Copiar descripción</button>
-  <p class="pista">Puedes retocar el texto antes de copiarlo. Primera foto con el logo bien visible y luz natural.</p>
+  <p class="pista">Puedes retocar el texto antes de copiarlo. Fotos con luz natural: lateral, etiqueta interior, suela y caja.</p>
   <button type="button" class="btn" id="bCerrarAnuncio">Listo</button>
 </form></div>
 
-<!-- Hoja: ¿me compensa comprarla? -->
+<!-- Hoja: ¿me compensa comprarlas? -->
 <div class="hoja hidden" id="hCalc"><form class="panel" id="fCalc" autocomplete="off">
-  <h3>🧮 ¿Me compensa comprarla?</h3>
-  <p class="muted" style="margin:4px 0 0">Úsala en la tienda antes de pagar. Usa la guía de marcas y tus propias ventas.</p>
-  <div class="dos"><div><label for="cMarca">Marca</label><select id="cMarca"></select></div>
-    <div><label for="cModelo">Modelo</label><select id="cModelo"></select></div></div>
-  <div id="cOtraMarcaBox" class="hidden"><label for="cOtraMarca">Nombre de la marca</label><input id="cOtraMarca" list="marcas" maxlength="40"></div>
-  <div class="dos"><div><label for="cTipo">Tipo</label><select id="cTipo"></select></div>
-    <div><label for="cCoste">Te cuesta (€)</label><input id="cCoste" inputmode="decimal" placeholder="0,00"></div></div>
-  <label>Color</label><div class="chips colores" id="cColor"></div>
-  <div class="dos"><div><label for="cVenta">La venderías por (€)</label><input id="cVenta" inputmode="decimal" placeholder="0,00"></div>
-    <div><label for="cGastos">Gastos (envío, bolsa…) (€)</label><input id="cGastos" inputmode="decimal" placeholder="0,00"></div></div>
+  <h3>🧮 ¿Me compensa comprarlas?</h3>
+  <p class="muted" style="margin:4px 0 0">Úsala antes de pagar. Usa la guía de Spezial y tus propias ventas.</p>
+  <div class="dos"><div><label for="cMarca">Modelo</label><select id="cMarca"></select></div>
+    <div><label for="cModelo">Color</label><select id="cModelo"></select></div></div>
+  <div id="cColorBox" class="hidden"><label>¿Qué color?</label><div class="chips colores" id="cColor"></div></div>
+  <div class="dos"><div><label for="cTalla">Talla (EU)</label><select id="cTalla"></select></div>
+    <div><label for="cCoste">Te cuestan (€)</label><input id="cCoste" inputmode="decimal" placeholder="0,00"></div></div>
+  <div class="dos"><div><label for="cVenta">Las venderías por (€)</label><input id="cVenta" inputmode="decimal" placeholder="0,00"></div>
+    <div><label for="cGastos">Gastos (envío, caja…) (€)</label><input id="cGastos" inputmode="decimal" placeholder="0,00"></div></div>
   <p class="pista" id="cPista"></p>
   <div id="cResultado"></div>
-  <div class="dos"><button type="button" class="btn sec" id="bCerrarCalc">Cerrar</button><button type="button" class="btn" id="bCalcAnadir">Comprada: añadir</button></div>
+  <div class="dos"><button type="button" class="btn sec" id="bCerrarCalc">Cerrar</button><button type="button" class="btn" id="bCalcAnadir">Compradas: añadir</button></div>
 </form></div>
 
-<datalist id="marcas"></datalist><datalist id="origenes"></datalist>
+<datalist id="origenes"></datalist>
 <div class="toast hidden" id="toast"></div>
-
 <script>
 {
 const SERVER = 'https://cartera.carlosmerinoclaret.workers.dev';
-const TIPOS = [['Camiseta','👕'],['Sudadera','🧥'],['Chaqueta','🧥'],['Abrigo','🧥'],['Pantalón','👖'],['Vaqueros','👖'],['Camisa','👔'],['Polo','👕'],['Jersey','🧶'],['Chándal','🏃'],['Zapatillas','👟'],['Zapatos','👞'],['Gorra','🧢'],['Bolso','👜'],['Accesorio','🕶️'],['Otro','🏷️']];
+// Modelos de Spezial (campo «tipo» de cada par)
+const TIPOS = [['Handball Spezial', '👟'], ['Spezial Mundial / clubes', '⚽'], ['Spezial Bold / piel', '🥾'], ['SPZL (Gary Aspden)', '⭐'], ['Spezialist', '🏐'], ['Spezial niños', '🧒'], ['Otro Spezial', '🏷️']];
+const TITULO_TIPO = {'Handball Spezial': 'Adidas Handball Spezial', 'Spezial Mundial / clubes': 'Adidas Handball Spezial', 'Spezial Bold / piel': 'Adidas Handball Spezial', 'SPZL (Gary Aspden)': 'Adidas SPZL', 'Spezialist': 'Adidas Spezialist', 'Spezial niños': 'Adidas Handball Spezial niños', 'Otro Spezial': 'Adidas Spezial'};
+const TALLAS = ['28', '29', '30', '31', '32', '33', '34', '35', '35 1/2', '36', '36 2/3', '37 1/3', '38', '38 2/3', '39 1/3', '40', '40 2/3', '41 1/3', '42', '42 2/3', '43 1/3', '44', '44 2/3', '45 1/3', '46', '46 2/3', '47 1/3', '48'];
+const ESTADOS = ['Nuevas con caja', 'Nuevas sin caja', 'Como nuevas', 'Muy buen estado', 'Buen estado', 'Usadas'];
+const ESTADO_CORTO = {'Nuevas con caja': 'nuevas con caja', 'Nuevas sin caja': 'nuevas', 'Como nuevas': 'como nuevas', 'Muy buen estado': 'muy buen estado', 'Buen estado': 'buen estado', 'Usadas': ''};
+// Colores de Spezial: [nombre, color para el punto, rotación general, consejo]
 const COLORES = [
-  ['Negro', '#111111', 'mx', 'El más seguro: combina con todo. Sudaderas, plumas y chaquetas.'],
-  ['Gris', '#8d918c', 'mx', 'Sudaderas y chándal (Nike, Champion, Carhartt).'],
-  ['Azul marino', '#1f2f55', 'al', 'Polos, jerséis y camisas (Ralph Lauren, Lacoste, Tommy).'],
-  ['Blanco', '#f4f4f0', 'al', 'Camisetas, polos y zapatillas, pero solo si está impecable.'],
-  ['Beige / crema', '#d9c9a8', 'al', 'Muy de moda: forros polares, jerséis y estilo «old money».'],
-  ['Marrón', '#6b4a2f', 'al', 'Carhartt, ropa de trabajo y chaquetas de pana.'],
-  ['Verde', '#4f6b3a', 'al', 'Verde oliva y caqui en Carhartt, Patagonia y The North Face; otros verdes, menos.'],
-  ['Azul', '#3f73c4', 'me', 'Azul claro en camisas Oxford y vaqueros; el resto, normal.'],
-  ['Rojo', '#c23b32', 'me', 'Funciona en vintage de los 90 y chaquetas retro; en básicos tarda más.'],
-  ['Amarillo', '#e8c547', 'me', 'Bien en chaquetas de montaña o retro; lento en básicos.'],
-  ['Naranja', '#e07b39', 'me', 'Como el amarillo: vende en piezas retro o de montaña.'],
-  ['Rosa', '#e6a1b8', 'ba', 'Más lento en ropa de chico.'],
-  ['Morado', '#7a4fa0', 'ba', 'Más lento; mejor solo en piezas vintage concretas.'],
-  ['Multicolor', 'linear-gradient(135deg,#c23b32,#e8c547,#3f73c4)', 'me', 'Bloques de color y estampados de los 90 se venden bien en vintage.'],
+  ['Light Blue', '#9cc3e6', 'mx', 'El color más icónico de la Spezial y el que antes se vende.'],
+  ['Navy', '#1f2f55', 'mx', 'Azul marino con suela gum: el clásico para chico.'],
+  ['Negro', '#111111', 'mx', 'Core Black con suela gum: seguro todo el año.'],
+  ['Gris', '#a9aaa4', 'al', 'Aluminium, Grey Carbon, Grey Gold… muy buscados.'],
+  ['Blanco', '#f1ede4', 'al', 'Wonder White y blancos: solo si están impecables.'],
+  ['Beige / crema', '#d9c9a8', 'al', 'Clay, Beige Off White: tonos de moda.'],
+  ['Marrón', '#6b4a2f', 'al', 'Earth Strata, Shadow Brown: muy buenos en otoño e invierno.'],
+  ['Granate', '#6e1f2b', 'al', 'Maroon y la de España del Mundial.'],
+  ['Verde', '#2f6b3f', 'al', 'Collegiate Green, Preloved Green.'],
+  ['Rosa', '#efb6c8', 'me', 'Clear Pink, Lucid Pink: mucha demanda en tallas pequeñas.'],
+  ['Rojo', '#c23b32', 'me', 'Scarlet y rojos: más de nicho.'],
+  ['Amarillo', '#e8c547', 'me', 'Solar Yellow, combinaciones con negro: más lentas.'],
+  ['Morado', '#7a4fa0', 'ba', 'Violetas: poca demanda.'],
+  ['Naranja', '#e07b39', 'ba', 'Poca demanda.'],
+  ['Multicolor', 'linear-gradient(135deg,#c23b32,#e8c547,#3f73c4)', 'me', 'Ediciones especiales y combinaciones de varios colores.'],
 ];
-// Colores que mejor se venden según el tipo de prenda (orientativo: consejos de revendedores y tendencias de la temporada).
-// La tarea diaria actualiza COLOR_TIPO y COLOR_FECHA. Formato: c = [[color de COLORES, 'mx'|'al'|'me'|'ba', consejo corto], ...] ordenados de más a menos vendido.
+// Colores que mejor se venden según el modelo (orientativo). La tarea diaria actualiza COLOR_TIPO y COLOR_FECHA.
+// Formato: c = [[color de COLORES, 'mx'|'al'|'me'|'ba', consejo corto], ...] ordenados de más a menos vendido.
 const COLOR_FECHA = '2 de diciembre de 2026';
 const COLOR_TIPO = [
-  {g: 'Sudaderas', tipos: ['Sudadera'], nota: 'Los neutros mandan: se combinan con todo y son lo primero que se busca.', c: [
-    ['Negro', 'mx', 'El que antes se vende, sobre todo con logo grande.'], ['Gris', 'mx', 'El clásico de Nike, Champion y Carhartt.'],
-    ['Azul marino', 'al', 'Seguro en Ralph Lauren, Tommy y Lacoste.'], ['Verde', 'al', 'Verde oliva o botella, muy de moda en Carhartt.'],
-    ['Marrón', 'al', 'Tonos tierra de Carhartt y estilo workwear.'], ['Beige / crema', 'al', 'Tendencia; queda bien en fotos.'],
-    ['Rojo', 'me', 'Bien en vintage de los 90; en básicos tarda.'], ['Blanco', 'me', 'Se nota cualquier mancha: solo si está perfecta.']]},
-  {g: 'Camisetas', tipos: ['Camiseta'], nota: 'Básicos en blanco y negro; las vintage con estampado van por el diseño, no por el color.', c: [
-    ['Blanco', 'mx', 'El básico que más sale, si está impecable.'], ['Negro', 'mx', 'Igual de seguro; perfecto para estampados.'],
-    ['Gris', 'al', 'Gris jaspeado en vintage y deportivas.'], ['Multicolor', 'al', 'Gráficas vintage de grupos, deporte o los 90.'],
-    ['Azul marino', 'al', 'Bien en marcas clásicas.'], ['Beige / crema', 'me', 'Funciona en estilo «old money».']]},
-  {g: 'Polos', tipos: ['Polo'], nota: 'Aquí ganan los colores clásicos de Ralph Lauren y Lacoste.', c: [
-    ['Azul marino', 'mx', 'El color estrella del polo de marca.'], ['Blanco', 'mx', 'Muy buscado en primavera y verano.'],
-    ['Verde', 'al', 'Verde botella o el verde Lacoste.'], ['Negro', 'al', 'Seguro, aunque menos típico.'],
-    ['Azul', 'al', 'Azul celeste, muy de Ralph Lauren.'], ['Rojo', 'al', 'Rojo y burdeos se venden bien en polos.'],
-    ['Rosa', 'me', 'El rosa Ralph Lauren tiene su público.'], ['Amarillo', 'me', 'Vende en verano, el resto del año tarda.']]},
-  {g: 'Camisas', tipos: ['Camisa'], nota: 'La camisa Oxford manda: azul claro y blanco.', c: [
-    ['Azul', 'mx', 'Azul celeste Oxford: la más buscada.'], ['Blanco', 'mx', 'Básico que siempre sale.'],
-    ['Azul marino', 'al', 'Bien en camisas de marca.'], ['Multicolor', 'al', 'Rayas y cuadros en Ralph Lauren y Tommy.'],
-    ['Rosa', 'me', 'Rosa Oxford, con público fiel.'], ['Beige / crema', 'me', 'Lino y tonos claros en verano.']]},
-  {g: 'Jerséis', tipos: ['Jersey'], nota: 'Tonos de invierno y estilo «old money».', c: [
-    ['Azul marino', 'mx', 'El jersey de ochos clásico.'], ['Beige / crema', 'mx', 'Crema y blanco roto, muy de moda.'],
-    ['Gris', 'al', 'Seguro y fácil de combinar.'], ['Verde', 'al', 'Verde botella, muy buscado en invierno.'],
-    ['Marrón', 'al', 'Tonos camel y chocolate.'], ['Negro', 'al', 'Se vende, pero hay mucha oferta.'], ['Rojo', 'me', 'Sobre todo en Navidad.']]},
-  {g: 'Chaquetas y abrigos', tipos: ['Chaqueta', 'Abrigo'], nota: 'Negro y tonos tierra; en montaña y retro, los colores vivos también venden.', c: [
-    ['Negro', 'mx', 'El plumas negro es lo que más rápido sale.'], ['Verde', 'al', 'Verde oliva y caqui (Carhartt, Patagonia, TNF).'],
-    ['Marrón', 'al', 'El marrón Carhartt Detroit es de lo más rentable.'], ['Beige / crema', 'al', 'Forros polares y abrigos claros.'],
-    ['Azul marino', 'al', 'Abrigos y chaquetas clásicas.'], ['Amarillo', 'me', 'En The North Face retro sí; en lo demás tarda.'],
-    ['Naranja', 'me', 'Igual que el amarillo: piezas de montaña.'], ['Multicolor', 'me', 'Bloques de color de los 90.'], ['Gris', 'me', 'Normal, sin más.']]},
-  {g: 'Chándal', tipos: ['Chándal'], nota: 'Lo retro de Adidas y Nike: aquí los colores llamativos sí funcionan.', c: [
-    ['Negro', 'mx', 'El más seguro (Tech Fleece, Firebird).'], ['Gris', 'al', 'Muy buscado en Tech Fleece.'],
-    ['Azul marino', 'al', 'Clásico en chaquetas de chándal.'], ['Multicolor', 'al', 'Bloques de color y cortavientos de los 90.'],
-    ['Rojo', 'al', 'Chaqueta Firebird roja o retro.'], ['Verde', 'me', 'Verde retro, más de nicho.']]},
-  {g: 'Zapatillas', tipos: ['Zapatillas', 'Zapatos'], nota: 'Blanco antes que nada; luego los colores de cada modelo de moda.', c: [
-    ['Blanco', 'mx', 'Air Force 1, 530, 550: lo primero que se busca.'], ['Negro', 'al', 'Samba y Gazelle negras, Air Max.'],
-    ['Gris', 'al', 'New Balance gris: muy buscadas (530, 2002R, 9060).'], ['Beige / crema', 'al', 'Crema y tonos arena, muy de tendencia.'],
-    ['Verde', 'me', 'Samba y Gazelle verdes tienen su público.'], ['Multicolor', 'me', 'Según el modelo; mejor si es una combinación conocida.'],
-    ['Rojo', 'me', 'Bien en Gazelle o Jordan; en otros tarda.'], ['Rosa', 'ba', 'Más lenta en tallas de chico.']]},
-  {g: 'Pantalones', tipos: ['Pantalón', 'Vaqueros'], nota: 'Vaquero azul por encima de todo; en pantalón de tela, tonos tierra.', c: [
-    ['Azul', 'mx', 'Vaquero azul (Levi\'s 501): el que más sale.'], ['Negro', 'al', 'Vaquero negro y pantalones de vestir.'],
-    ['Beige / crema', 'al', 'Chinos y pantalones claros.'], ['Marrón', 'al', 'Carhartt de trabajo y pana.'],
-    ['Verde', 'me', 'Cargo verde oliva.'], ['Gris', 'me', 'Vaquero gris y chándal.'], ['Blanco', 'ba', 'Poca demanda fuera del verano.']]},
+  {g: 'Handball Spezial', tipos: ['Handball Spezial'], nota: 'La clásica de ante y suela gum. Los colores de siempre son los que antes se venden.', c: [
+    ['Light Blue', 'mx', 'La más buscada; se vende en todas las tallas.'], ['Navy', 'mx', 'Clásica para chico, muy buscada en 42–44.'],
+    ['Negro', 'mx', 'Core Black / Gum: segura todo el año.'], ['Gris', 'al', 'Grey Carbon y Aluminium se han revendido por encima de su precio.'],
+    ['Marrón', 'al', 'Earth Strata y Shadow Brown, sobre todo en invierno.'], ['Beige / crema', 'al', 'Clay y Beige Off White (diciembre de 2025), de moda.'],
+    ['Granate', 'al', 'Maroon: buen color de temporada.'], ['Verde', 'al', 'Collegiate y Preloved Green.'],
+    ['Rosa', 'me', 'Vende rápido en tallas de mujer; en tallas de chico tarda.'], ['Blanco', 'me', 'Solo si están impecables.']]},
+  {g: 'Spezial Mundial / clubes', tipos: ['Spezial Mundial / clubes'], nota: 'Federation Pack del Mundial 2026 y clubes. Aquí lo que vende es la selección o el club, no tanto el color.', c: [
+    ['Granate', 'mx', 'España (blanco y granate): la que más se busca aquí.'], ['Light Blue', 'al', 'Italia y Argentina.'],
+    ['Blanco', 'al', 'Real Madrid y ediciones blancas.'], ['Verde', 'me', 'México, Brasil y similares.'], ['Multicolor', 'me', 'Depende mucho del país.']]},
+  {g: 'Spezial Bold / piel', tipos: ['Spezial Bold / piel'], nota: 'Versiones de piel, Bold (suela gruesa) y mocasín. Menos demanda que la clásica de ante.', c: [
+    ['Negro', 'al', 'Lo más seguro en piel y Bold.'], ['Blanco', 'al', 'Piel blanca, si está limpia.'],
+    ['Gris', 'me', 'Alumina y grises.'], ['Marrón', 'me', 'Mocasín y tonos tierra.']]},
+  {g: 'SPZL (Gary Aspden)', tipos: ['SPZL (Gary Aspden)'], nota: 'Línea premium de coleccionista. Menos compradores, pero pagan más por colores de archivo.', c: [
+    ['Navy', 'al', 'Tonos de archivo, muy buscados.'], ['Light Blue', 'al', 'Celestes y azules suaves.'], ['Verde', 'me', 'Verdes de archivo.'], ['Beige / crema', 'me', 'Tonos crudos.']]},
+  {g: 'Spezialist', tipos: ['Spezialist'], nota: 'Versión deportiva para pista. Se revende menos que la clásica.', c: [
+    ['Blanco', 'me', 'Blanco con azul o gris, el más visto.'], ['Negro', 'me', 'Negro con blanco.']]},
+  {g: 'Spezial niños', tipos: ['Spezial niños'], nota: 'Precio bajo pero se mueven bien, sobre todo en primavera y en lotes.', c: [
+    ['Rosa', 'al', 'Rosa y combinaciones con azul, muy buscadas.'], ['Light Blue', 'al', 'El clásico también en niño.'],
+    ['Navy', 'al', 'Collegiate Navy / Clear Sky.'], ['Negro', 'me', 'Seguro, menos llamativo.']]},
+];
+// Tallas: tramos orientativos. La tarea diaria puede actualizar TALLA_GUIA.
+const TALLA_GUIA = [
+  {de: 0, a: 35, n: 'Niños (28–35)', rot: 'al', t: 'Precio bajo; se venden bien en primavera y en lotes.'},
+  {de: 35.5, a: 38.7, n: '35½–38⅔', rot: 'al', t: 'Tallas de mujer: mucha demanda, sobre todo en rosa, pastel y Light Blue.'},
+  {de: 39.3, a: 41.4, n: '39⅓–41⅓', rot: 'mx', t: 'La zona que más se mueve: la buscan chicas y chicos.'},
+  {de: 42, a: 44, n: '42–44', rot: 'mx', t: 'Las más buscadas por chicos: Navy, negro, grises y marrones.'},
+  {de: 44.6, a: 46, n: '44⅔–46', rot: 'me', t: 'Se venden, pero tardan algo más.'},
+  {de: 46.6, a: 99, n: '46⅔ o más', rot: 'ba', t: 'Poca demanda: cómpralas solo muy baratas.'},
 ];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -314,10 +318,14 @@ const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); retu
 const eur = n => (n ?? 0).toLocaleString('es-ES', {style: 'currency', currency: 'EUR', minimumFractionDigits: (n % 1 ? 2 : 0), maximumFractionDigits: 2});
 const corta = f => f ? new Date(f + 'T12:00:00Z').toLocaleDateString('es-ES', {day: 'numeric', month: 'short', timeZone: 'UTC'}) : '';
 const icono = t => (TIPOS.find(x => x[0] === t) || TIPOS[TIPOS.length - 1])[1];
+const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const tallaNum = t => { const m = String(t || '').match(/(\d+(?:[.,]\d+)?)(?:\s+(\d)\/(\d))?/); if (!m) return null; return parseFloat(m[1].replace(',', '.')) + (m[2] ? m[2] / m[3] : 0); };
+const tramoTalla = t => { const n = tallaNum(t); return n == null ? null : TALLA_GUIA.find(x => n >= x.de - 0.05 && n <= x.a + 0.05) || null; };
 const colorInfo = c => COLORES.find(x => x[0] === c);
 const dot = c => { const i = colorInfo(c); return i ? `<span class="dot" style="background:${i[1]}"></span>` : ''; };
 function chipsColor(el, sel) { $(el).innerHTML = COLORES.map(([c]) => `<button type="button" data-c="${esc(c)}" class="${c === sel ? 'on' : ''}">${dot(c)}${esc(c)}</button>`).join(''); }
 const colorDe = el => $(el).querySelector('button.on')?.dataset.c || '';
+const nombrePar = p => [p.tipo === 'Handball Spezial' ? 'Spezial' : p.tipo, p.modelo || p.color, p.talla ? 'T. ' + p.talla : ''].filter(Boolean).join(' · ');
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 2400); }
 
 // ---------- datos (en el móvil y en la nube) ----------
@@ -362,213 +370,205 @@ const diasVenta = p => p.vendida ? dias(p.fPub || p.fCompra || p.vendida.fecha, 
 const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 
 // ---------- pintar ----------
-let vista = 'vResumen', agrupar = 'marca';
+let vista = 'vResumen', agrupar = 'tipo';
+const NOMBRE_GRUPO = {tipo: 'Modelo', color: 'Color', talla: 'Talla', origen: 'Origen'};
 function pintar() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
   ['vResumen', 'vStock', 'vVendidas', 'vMarcas', 'vAjustes'].forEach(v => $(v).classList.toggle('hidden', v !== vista));
-  $('sub').textContent = `${stock().length} en stock · ${vendidas().length} vendidas`;
+  $('sub').textContent = `${stock().length} ${stock().length === 1 ? 'par' : 'pares'} en stock · ${vendidas().length} vendidos`;
   ({vResumen: pintarResumen, vStock: pintarStock, vVendidas: pintarVendidas, vMarcas: pintarMarcas, vAjustes: pintarAjustes})[vista]();
-  $('marcas').innerHTML = [...new Set(datos.prendas.map(p => p.marca).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join('');
-  $('origenes').innerHTML = [...new Set(['Vinted', 'Wallapop', 'Outlet', 'Rebajas', 'Mercadillo', 'Tienda segunda mano', ...datos.prendas.map(p => p.origen).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('');
+  $('origenes').innerHTML = [...new Set(['adidas.es / outlet', 'Futbol Emotion', 'El Corte Inglés', 'JD / Foot Locker', 'Rebajas', 'Vinted', 'Wallapop', 'Tienda física', ...datos.prendas.map(p => p.origen).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('');
 }
+const claveGrupo = (p, g) => (g === 'talla' ? p.talla : p[g]) || 'Sin indicar';
 function pintarResumen() {
   const mes = hoy().slice(0, 7), v = vendidas(), delMes = v.filter(p => p.vendida.fecha.slice(0, 7) === mes);
   $('mesTxt').textContent = new Date(hoy() + 'T12:00:00Z').toLocaleDateString('es-ES', {month: 'long', timeZone: 'UTC'});
   const bm = delMes.reduce((s, p) => s + beneficio(p), 0);
   $('benMes').textContent = eur(bm); $('benMes').className = 'big ' + (bm > 0 ? 'gain' : bm < 0 ? 'loss' : '');
-  $('benMesSub').textContent = delMes.length ? `${delMes.length} ${delMes.length === 1 ? 'venta' : 'ventas'} · ${eur(delMes.reduce((s, p) => s + p.vendida.precio, 0))} vendido` : 'Aún no hay ventas este mes';
+  $('benMesSub').textContent = delMes.length ? `${delMes.length} ${delMes.length === 1 ? 'par vendido' : 'pares vendidos'} · ${eur(delMes.reduce((s, p) => s + p.vendida.precio, 0))}` : 'Aún no hay ventas este mes';
   const total = v.reduce((s, p) => s + beneficio(p), 0), inv = stock().reduce((s, p) => s + (p.coste || 0), 0);
-  const dm = media(v.map(diasVenta)), mg = media(v.filter(p => p.coste > 0).map(p => beneficio(p) / p.coste));
+  const dm = media(v.map(diasVenta)), bmed = media(v.map(beneficio));
   $('kpis').innerHTML = [
     [eur(total), 'Beneficio total', total > 0 ? 'gain' : total < 0 ? 'loss' : ''],
     [eur(inv), `Invertido en stock (${stock().length})`, ''],
     [dm == null ? '—' : Math.round(dm) + ' días', 'Media hasta vender', ''],
-    [mg == null ? '—' : Math.round(mg * 100) + ' %', 'Margen medio sobre coste', ''],
+    [bmed == null ? '—' : eur(Math.round(bmed)), 'Beneficio medio por par', bmed > 0 ? 'gain' : bmed < 0 ? 'loss' : ''],
   ].map(([b, s, c]) => `<div class="kpi"><b class="${c}">${b}</b><span>${s}</span></div>`).join('');
-  // ranking: qué se vende más rápido y con más beneficio
   const g = {};
-  for (const p of v) { const k = (agrupar === 'talla' ? (p.talla || '').toUpperCase() : p[agrupar]) || 'Sin indicar'; (g[k] ||= []).push(p); }
+  for (const p of v) (g[claveGrupo(p, agrupar)] ||= []).push(p);
   const filas = Object.entries(g).map(([k, ps]) => ({k, n: ps.length, d: media(ps.map(diasVenta)), b: media(ps.map(beneficio))}))
-    .sort((a, b) => b.n - a.n || a.d - b.d).slice(0, 10);
-  $('ranking').innerHTML = filas.length ? `<table><tr><th>${{marca: 'Marca', tipo: 'Tipo', talla: 'Talla', origen: 'Origen', color: 'Color'}[agrupar]}</th><th>Vendidas</th><th>Días</th><th>Benef. medio</th></tr>` +
+    .sort((a, b) => b.n - a.n || a.d - b.d).slice(0, 12);
+  $('ranking').innerHTML = filas.length ? `<table><tr><th>${NOMBRE_GRUPO[agrupar]}</th><th>Vendidos</th><th>Días</th><th>Benef. medio</th></tr>` +
     filas.map(f => `<tr><td>${agrupar === 'color' ? dot(f.k) : ''}${esc(f.k)}</td><td>${f.n}</td><td>${Math.round(f.d)}</td><td class="${f.b >= 0 ? 'gain' : 'loss'}">${eur(Math.round(f.b * 100) / 100)}</td></tr>`).join('') + '</table>'
-    : '<p class="muted">Cuando vendas tus primeras prendas verás aquí qué marcas, tipos y tallas se venden antes y con más beneficio.</p>';
+    : '<p class="muted">Cuando vendas tus primeros pares verás aquí qué modelos, colores y tallas se venden antes y con más beneficio.</p>';
   const par = stock().filter(p => p.fPub && dias(p.fPub, hoy()) > 21).sort((a, b) => a.fPub.localeCompare(b.fPub));
   $('paradas').innerHTML = par.length ? par.map(p => itemHtml(p, `<span class="chip warn">${dias(p.fPub, hoy())} días</span>`)).join('') +
-    '<p class="muted" style="margin-bottom:0">Consejo: bájalas un 10–15 % o renueva fotos y descripción; en Vinted lo que lleva mucho tiempo sale menos en las búsquedas.</p>'
+    '<p class="muted" style="margin-bottom:0">Consejo: bájalas un 5–10 % o renueva fotos y descripción; en Vinted lo que lleva mucho tiempo sale menos en las búsquedas.</p>'
     : '<p class="muted">Nada parado. 👌</p>';
   pintarDias();
 }
-let agruparDias = 'marca';
+let agruparDias = 'tipo';
 function pintarDias() {
   const g = {};
-  for (const p of vendidas()) { const k = p[agruparDias] || 'Sin indicar'; (g[k] ||= []).push(diasVenta(p)); }
+  for (const p of vendidas()) (g[claveGrupo(p, agruparDias)] ||= []).push(diasVenta(p));
   const filas = Object.entries(g).map(([k, ds]) => ({k, n: ds.length, d: media(ds)})).sort((a, b) => a.d - b.d || b.n - a.n);
-  if (!filas.length) { $('tablaDias').innerHTML = '<p class="muted" style="margin:0">Cuando vendas tus primeras prendas verás aquí qué se vende antes.</p>'; return; }
+  if (!filas.length) { $('tablaDias').innerHTML = '<p class="muted" style="margin:0">Cuando vendas tus primeros pares verás aquí qué se vende antes.</p>'; return; }
   const max = Math.max(...filas.map(f => f.d), 1), global = media(vendidas().map(diasVenta));
   $('tablaDias').innerHTML = filas.map(f => `<div class="barra"><span class="nom">${agruparDias === 'color' ? dot(f.k) : ''}${esc(f.k)}</span>
     <span class="pista2"><i class="${f.d > global ? 'lento' : ''}" style="width:${Math.max(4, Math.round(f.d / max * 100))}%"></i></span>
     <span class="d">${Math.round(f.d)} ${Math.round(f.d) === 1 ? 'día' : 'días'} <small>· ${f.n}</small></span></div>`).join('') +
-    `<p class="muted" style="margin-bottom:0">Verde: más rápido que tu media (${Math.round(global)} días). Amarillo: más lento. El número pequeño es cuántas has vendido: con 1 o 2 ventas el dato aún es poco fiable.</p>`;
+    `<p class="muted" style="margin-bottom:0">Verde: más rápido que tu media (${Math.round(global)} días). Amarillo: más lento. El número pequeño es cuántos pares has vendido: con 1 o 2 ventas el dato aún es poco fiable.</p>`;
 }
 function itemHtml(p, extra = '') {
-  const nombre = [p.marca, p.modelo || p.tipo].filter(Boolean).join(' · ');
-  const sub = p.vendida ? `Vendida ${corta(p.vendida.fecha)} · ${diasVenta(p)} días` : p.fPub ? `Publicada ${corta(p.fPub)}${p.talla ? ' · ' + esc(p.talla) : ''}` : `Sin publicar${p.talla ? ' · ' + esc(p.talla) : ''}`;
+  const sub = p.vendida ? `Vendidas ${corta(p.vendida.fecha)} · ${diasVenta(p)} días` : p.fPub ? `Publicadas ${corta(p.fPub)}` : 'Sin publicar';
   const der = p.vendida ? `<b class="${beneficio(p) >= 0 ? 'gain' : 'loss'}">${beneficio(p) >= 0 ? '+' : ''}${eur(beneficio(p))}</b><span class="muted">${eur(p.vendida.precio)}</span>`
-    : `<b>${p.precio != null ? eur(p.precio) : '—'}</b><span class="muted">costó ${eur(p.coste)}</span>`;
-  return `<button class="item" data-id="${esc(p.id)}"><span class="tag">${icono(p.tipo)}</span><span class="t"><b>${esc(nombre)}</b><span>${sub}</span> ${extra}</span><span class="p">${der}</span></button>`;
+    : `<b>${p.precio != null ? eur(p.precio) : '—'}</b><span class="muted">costaron ${eur(p.coste)}</span>`;
+  return `<button class="item" data-id="${esc(p.id)}"><span class="tag">${icono(p.tipo)}</span><span class="t"><b>${dot(p.color)}${esc(nombrePar(p))}</b><span>${sub}</span> ${extra}</span><span class="p">${der}</span></button>`;
 }
 function pintarStock() {
   const l = stock().sort((a, b) => (b.fPub || b.fCompra || '').localeCompare(a.fPub || a.fCompra || ''));
-  $('listaStock').innerHTML = l.length ? l.map(p => itemHtml(p)).join('') : '<div class="vacio"><div class="e">🏷️</div><p class="muted">Añade tu primera prenda con el botón +</p></div>';
+  $('listaStock').innerHTML = l.length ? l.map(p => itemHtml(p)).join('') : '<div class="vacio"><div class="e">👟</div><p class="muted">Añade tu primer par con el botón +</p></div>';
 }
 function pintarVendidas() {
   const l = vendidas().sort((a, b) => b.vendida.fecha.localeCompare(a.vendida.fecha));
   $('listaVendidas').innerHTML = l.length ? l.map(p => itemHtml(p)).join('') : '<div class="vacio"><div class="e">💸</div><p class="muted">Aquí aparecerán tus ventas</p></div>';
 }
-// ---------- guía de marcas (investigación de mercado, diciembre 2026) ----------
-// Precios en euros, orientativos para Vinted España. «compra» = lo máximo que conviene pagar para que salga rentable.
+
+// ---------- guía de Spezial (investigación de mercado, diciembre 2026) ----------
+// Precios en euros, orientativos para Vinted España. «c» = lo máximo que conviene pagar para ganar unos 15–25 € por par.
+// La tarea diaria actualiza GUIA y GUIA_FECHA. m = modelo (mismo nombre que en TIPOS); col = color de COLORES.
 const GUIA_FECHA = '2 de diciembre de 2026';
 const ROT = {mx: 'Rotación muy alta', al: 'Rotación alta', me: 'Rotación media', ba: 'Rotación baja'};
 const GUIA = [
-  {m: 'The North Face', rot: 'al', rango: '35–90 €', nota: 'Muy buscada por la moda «gorpcore» y en invierno. Hay poca oferta en buen estado.', modelos: [
-    {n: 'Plumas Nuptse 1996', v: '80–110 €', c: 'hasta 60 €', p: 'El más buscado, pero se compra caro: el margen es pequeño si no lo pillas barato.', q: 'north face nuptse'},
-    {n: 'Forro polar Denali', v: '35–60 €', c: 'hasta 20 €', p: 'Clásico que se vende todo el otoño e invierno.', q: 'north face denali'},
-    {n: 'Plumas y chaquetas acolchadas', v: '40–80 €', c: 'hasta 25 €', p: 'Entre las chaquetas que más rápido se venden en otoño.', q: 'north face puffer'},
-    {n: 'Cortavientos', v: '30–55 €', c: 'hasta 18 €', p: 'Se mueve sobre todo en primavera.', q: 'north face cortavientos'}]},
-  {m: 'Nike', rot: 'mx', rango: '20–45 €', nota: 'De las marcas que más se venden. Mejor si el logo se ve bien y si es vintage.', modelos: [
-    {n: 'Sudaderas (sobre todo vintage)', v: '25–45 €', c: 'hasta 14 €', p: 'Demanda alta todo el año; el logo grande vende más.', q: 'nike sudadera vintage'},
-    {n: 'Cortavientos Windrunner', v: '25–45 €', c: 'hasta 14 €', p: 'Muy buscado por el estilo años 90.', q: 'nike windrunner'},
-    {n: 'Tech Fleece', v: '35–60 €', c: 'hasta 22 €', p: 'Muy pedido por chicos de 16–25 años.', q: 'nike tech fleece'},
-    {n: 'Air Force 1', v: '30–55 €', c: 'hasta 20 €', p: 'Zapatilla con muchísima demanda; tallas EU 42–44.', q: 'nike air force 1'},
-    {n: 'Air Max', v: '30–60 €', c: 'hasta 22 €', p: 'Se buscan por modelo concreto: pon el nombre exacto en el título.', q: 'nike air max'}]},
-  {m: 'Adidas', rot: 'mx', rango: '18–40 €', nota: 'Volumen enorme. Lo de los 90 y el logo de trébol funcionan muy bien.', modelos: [
-    {n: 'Samba', v: '29–39 €', c: 'hasta 21 €', p: 'De las zapatillas que más rápido se venden ahora mismo.', q: 'adidas samba'},
-    {n: 'Chaqueta de chándal Firebird / trébol', v: '25–45 €', c: 'hasta 14 €', p: 'Lo retro y de los 90 se vende muy bien.', q: 'adidas chaqueta vintage'},
-    {n: 'Gazelle', v: '28–40 €', c: 'hasta 18 €', p: 'Alternativa a la Samba con mucha demanda.', q: 'adidas gazelle'},
-    {n: 'Sudaderas y camisetas con trébol', v: '18–35 €', c: 'hasta 10 €', p: 'Mejor en tallas M a XL.', q: 'adidas trefoil'}]},
-  {m: 'New Balance', rot: 'mx', rango: '30–60 €', nota: 'Pocos anuncios y de las que más porcentaje venden: una de las mejores para revender.', modelos: [
-    {n: '530', v: '30–45 €', c: 'hasta 24 €', p: 'Muy buscada; vende rápido en tallas EU 40–45.', q: 'new balance 530'},
-    {n: '550', v: '40–60 €', c: 'hasta 28 €', p: 'Estilo baloncesto, mucha demanda.', q: 'new balance 550'},
-    {n: '9060 / 2002R', v: '50–90 €', c: 'hasta 40 €', p: 'Más caras, pero se venden bien en buen estado.', q: 'new balance 9060'}]},
-  {m: 'Ralph Lauren', rot: 'al', rango: '22–55 €', nota: 'Clásico que nunca pasa de moda. Una de las marcas que más rápido vende (muchas en menos de 24 h).', modelos: [
-    {n: 'Polo de manga corta', v: '25–45 €', c: 'hasta 14 €', p: 'El producto estrella: mucha demanda y buen margen.', q: 'ralph lauren polo'},
-    {n: 'Camisa Oxford', v: '22–40 €', c: 'hasta 12 €', p: 'Se vende todo el año.', q: 'ralph lauren camisa oxford'},
-    {n: 'Jersey de ochos y punto', v: '30–55 €', c: 'hasta 18 €', p: 'Muy buscado en otoño e invierno.', q: 'ralph lauren jersey'},
-    {n: 'Sudadera con media cremallera', v: '22–30 €', c: 'hasta 12 €', p: 'Se vende, pero hay mucha competencia y el margen es justo.', q: 'ralph lauren media cremallera'}]},
-  {m: 'Carhartt', rot: 'al', rango: '30–70 €', nota: 'Ropa de trabajo de moda: de lo que más margen deja si lo compras bien.', modelos: [
-    {n: 'Chaqueta Detroit', v: '70–120 €', c: 'hasta 45 €', p: 'La pieza más rentable de la marca.', q: 'carhartt detroit'},
-    {n: 'Chaqueta Active con capucha', v: '50–90 €', c: 'hasta 35 €', p: 'Muy buscada en otoño.', q: 'carhartt active jacket'},
-    {n: 'Sudadera Carhartt WIP', v: '30–50 €', c: 'hasta 18 €', p: 'Entre las sudaderas que más rápido se venden ahora.', q: 'carhartt wip sudadera'},
-    {n: 'Gorro de lana', v: '12–20 €', c: 'hasta 6 €', p: 'Barato, pero se vende muy rápido y abulta poco.', q: 'carhartt gorro'}]},
-  {m: "Levi's", rot: 'al', rango: '25–55 €', nota: 'El vaquero de marca más estable: se vende todo el año, sobre todo en otoño y primavera.', modelos: [
-    {n: 'Vaquero 501', v: '25–45 €', c: 'hasta 13 €', p: 'El más buscado; pon las medidas exactas (cintura y largo).', q: 'levis 501'},
-    {n: 'Vaquero 505 / 550 vintage', v: '25–40 €', c: 'hasta 12 €', p: 'Lo vintage de los 90 tiene mucha salida.', q: 'levis 550 vintage'},
-    {n: 'Cazadora vaquera Trucker', v: '30–55 €', c: 'hasta 18 €', p: 'Muy buena en primavera y otoño.', q: 'levis chaqueta vaquera'}]},
-  {m: 'Patagonia', rot: 'al', rango: '30–80 €', nota: 'Tendencia «gorpcore» en alza; sus forros polares y chaquetas se están vendiendo muy rápido este otoño.', modelos: [
-    {n: 'Forro polar Synchilla', v: '30–50 €', c: 'hasta 15 €', p: 'Muy buscado, pero hay que comprarlo barato porque el margen es corto.', q: 'patagonia synchilla'},
-    {n: 'Retro-X / Retro Pile', v: '50–90 €', c: 'hasta 35 €', p: 'Polar de borreguito muy de moda.', q: 'patagonia retro x'},
-    {n: 'Better Sweater', v: '35–60 €', c: 'hasta 20 €', p: 'Se vende bien a gente de 20–35 años.', q: 'patagonia better sweater'}]},
-  {m: 'Lacoste', rot: 'al', rango: '20–50 €', nota: 'Lujo asequible con buen margen.', modelos: [
-    {n: 'Polo clásico', v: '25–45 €', c: 'hasta 14 €', p: 'Su producto más vendido; indica la talla europea (2–7).', q: 'lacoste polo'},
-    {n: 'Sudaderas y chaquetas', v: '25–50 €', c: 'hasta 15 €', p: 'Mejor con el cocodrilo grande o bordado.', q: 'lacoste sudadera'}]},
-  {m: 'Tommy Hilfiger', rot: 'al', rango: '18–40 €', nota: 'Público muy amplio; lo vintage con bandera grande funciona muy bien.', modelos: [
-    {n: 'Sudaderas y camisetas con logo', v: '18–35 €', c: 'hasta 10 €', p: 'El logo bordado y grande se vende antes.', q: 'tommy hilfiger vintage'},
-    {n: 'Chaquetas', v: '25–40 €', c: 'hasta 14 €', p: 'Buena salida en otoño.', q: 'tommy hilfiger chaqueta'}]},
-  {m: 'Stone Island', rot: 'al', rango: '55–150 €', nota: 'Una de las que más rápido se vende en sudaderas y chaquetas, y de las más caras. Comprueba siempre que es original antes de comprar: hay muchas falsas.', modelos: [
-    {n: 'Sudadera', v: '55–75 €', c: 'hasta 42 €', p: 'Entre las sudaderas que más rápido se venden ahora.', q: 'stone island sudadera'},
-    {n: 'Sobrecamisa y chaquetas', v: '90–180 €', c: 'hasta 70 €', p: 'Más caras y con más riesgo, pero con mucha demanda.', q: 'stone island chaqueta'}]},
-  {m: 'Champion', rot: 'al', rango: '15–35 €', nota: 'Se compra barato, así que el margen relativo es alto.', modelos: [
-    {n: 'Sudadera Reverse Weave', v: '20–35 €', c: 'hasta 10 €', p: 'La más buscada de la marca.', q: 'champion reverse weave'},
-    {n: 'Camisetas y chándales', v: '12–25 €', c: 'hasta 6 €', p: 'Volumen alto y precio bajo.', q: 'champion sudadera'}]},
-  {m: 'Zara', rot: 'me', rango: '8–30 €', nota: 'La marca que más se vende por volumen, pero a precios bajos: sirve para mover la cuenta, no para ganar mucho.', modelos: [
-    {n: 'Abrigos y chaquetas', v: '20–40 €', c: 'hasta 10 €', p: 'Lo que más dinero deja de Zara, sobre todo de octubre a enero.', q: 'zara abrigo'},
-    {n: 'Prendas nuevas con etiqueta', v: '12–25 €', c: 'hasta 6 €', p: 'Con buenas fotos se venden en 24–48 h.', q: 'zara nuevo con etiqueta'}]},
+  {m: 'Handball Spezial', rot: 'mx', rango: '45–85 €', nota: 'La clásica de ante y suela gum. Nueva en tienda cuesta unos 100–110 €; en rebajas y outlet baja a 55–60 €.', modelos: [
+    {n: 'Light Blue / Gum', col: 'Light Blue', v: '60–85 €', c: 'hasta 45 €', p: 'El color más icónico y el que antes se vende.', q: 'handball spezial light blue'},
+    {n: 'Navy / Gum', col: 'Navy', v: '55–80 €', c: 'hasta 42 €', p: 'Clásico de chico; muy buscado en tallas 42–44.', q: 'handball spezial navy'},
+    {n: 'Core Black / Gum', col: 'Negro', v: '55–80 €', c: 'hasta 42 €', p: 'Seguro todo el año.', q: 'handball spezial black gum'},
+    {n: 'Grises (Grey Carbon, Aluminium)', col: 'Gris', v: '55–85 €', c: 'hasta 42 €', p: 'Grey Carbon se ha llegado a revender por encima de su precio de tienda.', q: 'handball spezial grey'},
+    {n: 'Marrón (Earth Strata, Shadow Brown)', col: 'Marrón', v: '50–75 €', c: 'hasta 38 €', p: 'Muy bueno en otoño e invierno.', q: 'handball spezial brown'},
+    {n: 'Beige / crema (Clay, Beige Off White)', col: 'Beige / crema', v: '50–75 €', c: 'hasta 38 €', p: 'Salieron en diciembre de 2025; tonos de moda.', q: 'handball spezial beige'},
+    {n: 'Granate (Maroon)', col: 'Granate', v: '50–75 €', c: 'hasta 38 €', p: 'Buen color de temporada.', q: 'handball spezial maroon'},
+    {n: 'Verdes (Collegiate, Preloved Green)', col: 'Verde', v: '45–70 €', c: 'hasta 35 €', p: 'Se venden bien, algo más lentas que los clásicos.', q: 'handball spezial green'},
+    {n: 'Rosa y pastel (mujer)', col: 'Rosa', v: '40–65 €', c: 'hasta 32 €', p: 'Rápidas en tallas 36–39; en tallas de chico tardan.', q: 'handball spezial pink'}]},
+  {m: 'Spezial Mundial / clubes', rot: 'al', rango: '60–110 €', nota: 'Federation Pack del Mundial 2026 y ediciones de clubes. En tienda cuestan 120–130 €.', modelos: [
+    {n: 'España (blanco / granate)', col: 'Granate', v: '70–110 €', c: 'hasta 60 €', p: 'La de la selección: en España es la más buscada.', q: 'handball spezial españa'},
+    {n: 'Italia (azul claro)', col: 'Light Blue', v: '65–100 €', c: 'hasta 55 €', p: 'Muy bonita y conocida fuera de Italia.', q: 'handball spezial italia'},
+    {n: 'Real Madrid', col: 'Blanco', v: '65–100 €', c: 'hasta 55 €', p: 'Tiene su público fijo; mejor nuevas con caja.', q: 'handball spezial real madrid'}]},
+  {m: 'Spezial Bold / piel', rot: 'me', rango: '45–75 €', nota: 'Versiones de piel, Bold (suela más gruesa) y mocasín. Se venden, pero menos que la clásica de ante.', modelos: [
+    {n: 'Bold (suela gruesa)', col: 'Negro', v: '50–75 €', c: 'hasta 35 €', p: 'Tallan grande: dilo en el anuncio.', q: 'handball spezial bold'},
+    {n: 'Piel blanca', col: 'Blanco', v: '45–70 €', c: 'hasta 32 €', p: 'Solo si están muy limpias.', q: 'handball spezial piel blanca'}]},
+  {m: 'SPZL (Gary Aspden)', rot: 'al', rango: '60–120 €', nota: 'Línea premium de coleccionista (Handball Pro SPZL y otras). Menos compradores, pero pagan más.', modelos: [
+    {n: 'Handball Pro SPZL', col: 'Light Blue', v: '70–110 €', c: 'hasta 60 €', p: 'En Black Friday se han visto a 70 € en tienda: ahí está el margen.', q: 'spzl handball pro'},
+    {n: 'Otros SPZL', col: 'Navy', v: '60–120 €', c: 'hasta 55 €', p: 'Busca el modelo exacto antes de comprar.', q: 'adidas spzl'}]},
+  {m: 'Spezialist', rot: 'me', rango: '40–60 €', nota: 'Versión deportiva para pista (en tienda unos 90 €). Se revende menos que la clásica.', modelos: [
+    {n: 'Spezialist', col: 'Blanco', v: '40–60 €', c: 'hasta 28 €', p: 'Cómprala solo muy rebajada.', q: 'adidas spezialist'}]},
+  {m: 'Spezial niños', rot: 'al', rango: '25–45 €', nota: 'En tienda 65 € y en outlet unos 49 €. Precio bajo, pero se mueven bien.', modelos: [
+    {n: 'Spezial niños', col: 'Rosa', v: '25–45 €', c: 'hasta 20 €', p: 'Mejor en primavera y en lotes.', q: 'handball spezial niño'}]},
 ];
-let marcasSel = new Set(['The North Face']);
-try { const g = JSON.parse(localStorage.getItem('reventa-marcas') || 'null'); if (Array.isArray(g)) marcasSel = new Set(g); } catch {}
+let marcasSel = new Set(['Handball Spezial']);
+try { const g = JSON.parse(localStorage.getItem('reventa-modelos') || 'null'); if (Array.isArray(g)) marcasSel = new Set(g); } catch {}
 const vintedUrl = q => 'https://www.vinted.es/catalog?search_text=' + encodeURIComponent(q) + '&order=relevance';
 function pintarMarcas() {
   $('chipsMarcas').innerHTML = GUIA.map(b => `<button data-m="${esc(b.m)}" class="${marcasSel.has(b.m) ? 'on' : ''}">${esc(b.m)}</button>`).join('');
   const sel = GUIA.filter(b => marcasSel.has(b.m));
   $('infoMarcas').innerHTML = sel.length ? sel.map(b => `<div class="card marca"><h3><span>${esc(b.m)}</span><span class="rot ${b.rot}">${ROT[b.rot]}</span></h3>
-    <div class="muted">Se suele revender a ${esc(b.rango)} · ${esc(b.nota)}</div>
-    ${b.modelos.map(x => `<div class="modelo"><div class="fila1"><b>${esc(x.n)}</b><span>${esc(x.v)}</span></div><p>${esc(x.p)}</p>
-      <a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver en Vinted ↗</a><span class="compra">Págalo ${esc(x.c)}</span></div>`).join('')}</div>`).join('')
-    : '<div class="card"><p class="muted" style="margin:0">Elige al menos una marca.</p></div>';
-  pintarColores();
-  $('fuenteMarcas').textContent = `Datos de estudios de mercado de Vinted y de reventa, se actualizan cada mañana. Última actualización: ${GUIA_FECHA}.`;
+    <div class="muted">Se suelen revender a ${esc(b.rango)} · ${esc(b.nota)}</div>
+    ${b.modelos.map(x => `<div class="modelo"><div class="fila1"><b>${dot(x.col)}${esc(x.n)}</b><span>${esc(x.v)}</span></div><p>${esc(x.p)}</p>
+      <a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver en Vinted ↗</a><span class="compra">Págalas ${esc(x.c)}</span></div>`).join('')}</div>`).join('')
+    : '<div class="card"><p class="muted" style="margin:0">Elige al menos un modelo.</p></div>';
+  pintarColores(); pintarTallas();
+  $('fuenteMarcas').textContent = `Datos de reventa (Vinted, StockX, tiendas y tendencias); se actualizan cada mañana. Última actualización: ${GUIA_FECHA}.`;
 }
-let vistaColores = 'guia', grupoColor = 'Todas';
-try { grupoColor = localStorage.getItem('reventa-grupo-color') || 'Todas'; } catch {}
+$('chipsMarcas').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return;
+  marcasSel.has(b.dataset.m) ? marcasSel.delete(b.dataset.m) : marcasSel.add(b.dataset.m);
+  try { localStorage.setItem('reventa-modelos', JSON.stringify([...marcasSel])); } catch {} pintarMarcas(); };
+
+// colores por modelo
+let vistaColores = 'guia', grupoColor = 'Todos';
+try { grupoColor = localStorage.getItem('reventa-grupo-color-spz') || 'Todos'; } catch {}
 const grupoDeTipo = t => COLOR_TIPO.find(x => x.tipos.includes(t));
 function guiaColor(color, tipo) { const gr = grupoDeTipo(tipo), x = gr && gr.c.find(c => c[0] === color);
-  return x ? {rot: x[1], txt: x[2]} : gr ? {rot: 'ba', txt: 'No es de los colores que mejor se venden en este tipo de prenda.'} : {rot: colorInfo(color)[2], txt: colorInfo(color)[3]}; }
+  return x ? {rot: x[1], txt: x[2]} : gr ? {rot: 'ba', txt: 'No es de los colores que mejor se venden en este modelo.'} : {rot: colorInfo(color)[2], txt: colorInfo(color)[3]}; }
+function tablaVentas(filtro, clave, etiqueta, conDot) {
+  const g = {};
+  for (const p of datos.prendas) { if (!p[clave] || !filtro(p)) continue; (g[p[clave]] ||= {v: [], s: 0}); p.vendida ? g[p[clave]].v.push(p) : g[p[clave]].s++; }
+  const filas = Object.entries(g).map(([c, x]) => ({c, n: x.v.length, s: x.s, d: media(x.v.map(diasVenta)), b: media(x.v.map(beneficio))}))
+    .sort((a, b) => b.n - a.n || (a.d ?? 999) - (b.d ?? 999));
+  return filas.length ? `<table><tr><th>${etiqueta}</th><th>Vendidos</th><th>Días</th><th>Benef. medio</th><th>Stock</th></tr>` +
+    filas.map(f => `<tr><td>${conDot ? dot(f.c) : ''}${esc(f.c)}</td><td>${f.n}</td><td>${f.d == null ? '—' : Math.round(f.d)}</td><td class="${f.b == null ? '' : f.b >= 0 ? 'gain' : 'loss'}">${f.b == null ? '—' : eur(Math.round(f.b * 100) / 100)}</td><td>${f.s}</td></tr>`).join('') + '</table>' : '';
+}
 function pintarColores() {
   const gr = COLOR_TIPO.find(x => x.g === grupoColor);
-  $('chipsTipoColor').innerHTML = ['Todas', ...COLOR_TIPO.map(x => x.g)].map(g => `<button type="button" data-g="${esc(g)}" class="${g === grupoColor ? 'on' : ''}">${esc(g)}</button>`).join('');
+  $('chipsTipoColor').innerHTML = ['Todos', ...COLOR_TIPO.map(x => x.g)].map(g => `<button type="button" data-g="${esc(g)}" class="${g === grupoColor ? 'on' : ''}">${esc(g)}</button>`).join('');
   if (vistaColores === 'guia') {
-    const filas = gr ? gr.c.map(([c, r, t]) => [c, r, t]) : COLORES.map(([c, , r, t]) => [c, r, t]);
+    const filas = gr ? gr.c : COLORES.map(([c, , r, t]) => [c, r, t]);
     const resto = gr ? COLORES.map(c => c[0]).filter(c => !gr.c.some(x => x[0] === c)) : [];
     $('infoColores').innerHTML = (gr ? `<p class="muted" style="margin:0 0 6px">${esc(gr.nota)}</p>` : '') +
       filas.map(([c, r, t], i) => `<div class="color-fila">${dot(c)}<div class="t"><b><span>${i + 1}. ${esc(c)}</span><span class="rot ${r}">${ROT[r]}</span></b><p>${esc(t)}</p></div></div>`).join('') +
-      (resto.length ? `<p class="muted">El resto (${resto.map(c => c.toLowerCase()).join(', ')}) se mueve más lento en ${gr.g.toLowerCase()}: cómpralos solo muy baratos.</p>` : '') +
-      `<p class="muted" style="margin-bottom:0">Orientativo: sale de consejos de revendedores y de las tendencias de la temporada; se actualiza cada mañana. Última actualización: ${COLOR_FECHA}. Vinted no publica datos de ventas por color, así que lo que más manda son tus ventas.</p>`;
+      (resto.length ? `<p class="muted">El resto (${resto.map(c => c.toLowerCase()).join(', ')}) se mueve más lento en este modelo: cómpralos solo muy baratos.</p>` : '') +
+      `<p class="muted" style="margin-bottom:0">Orientativo: sale de datos de reventa y tendencias; se actualiza cada mañana. Última actualización: ${COLOR_FECHA}. Lo que más manda son tus ventas.</p>`;
     return;
   }
-  const g = {};
-  for (const p of datos.prendas) { if (!p.color || (gr && !gr.tipos.includes(p.tipo))) continue; (g[p.color] ||= {v: [], s: 0}); p.vendida ? g[p.color].v.push(p) : g[p.color].s++; }
-  const filas = Object.entries(g).map(([c, x]) => ({c, n: x.v.length, s: x.s, d: media(x.v.map(diasVenta)), b: media(x.v.map(beneficio))}))
-    .sort((a, b) => b.n - a.n || (a.d ?? 999) - (b.d ?? 999));
-  const sinColor = vendidas().filter(p => !p.color && (!gr || gr.tipos.includes(p.tipo))).length;
-  const que = gr ? gr.g.toLowerCase() : 'prendas';
-  $('infoColores').innerHTML = filas.length ? `<table><tr><th>Color</th><th>Vendidas</th><th>Días</th><th>Benef. medio</th><th>Stock</th></tr>` +
-    filas.map(f => `<tr><td>${dot(f.c)}${esc(f.c)}</td><td>${f.n}</td><td>${f.d == null ? '—' : Math.round(f.d)}</td><td class="${f.b == null ? '' : f.b >= 0 ? 'gain' : 'loss'}">${f.b == null ? '—' : eur(Math.round(f.b * 100) / 100)}</td><td>${f.s}</td></tr>`).join('') + '</table>' +
-    `<p class="muted" style="margin-bottom:0">Tus ${que} por color. Arriba, lo que más vendes; fíjate en los días: el color que vende mucho y rápido es el que te conviene comprar.${sinColor ? ` Tienes ${sinColor} ${sinColor === 1 ? 'venta' : 'ventas'} sin color: ábrelas y márcalo para que cuenten.` : ''}</p>`
-    : `<p class="muted" style="margin:0">Aún no tienes ${que} con color. Al añadir o editar una prenda, elige su color y aquí verás cuáles vendes más y más rápido.${sinColor ? ` Puedes marcarlo también en tus ${sinColor} ventas anteriores.` : ''} Mientras, mira la «Guía».</p>`;
+  const t = tablaVentas(p => !gr || gr.tipos.includes(p.tipo), 'color', 'Color', true);
+  $('infoColores').innerHTML = t ? t + '<p class="muted" style="margin-bottom:0">Arriba, lo que más vendes; fíjate en los días: el color que vende mucho y rápido es el que te conviene comprar.</p>'
+    : '<p class="muted" style="margin:0">Aún no tienes pares de este modelo con color. Al añadir un par elige su color y aquí verás cuáles vendes más y más rápido. Mientras, mira la «Guía».</p>';
 }
-$('chipsTipoColor').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; grupoColor = b.dataset.g; try { localStorage.setItem('reventa-grupo-color', grupoColor); } catch {} pintarColores(); };
+$('chipsTipoColor').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; grupoColor = b.dataset.g; try { localStorage.setItem('reventa-grupo-color-spz', grupoColor); } catch {} pintarColores(); };
 $('segColores').onclick = e => { const b = e.target.closest('button'); if (!b) return; vistaColores = b.dataset.g; $('segColores').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarColores(); };
-$('chipsMarcas').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return;
-  marcasSel.has(b.dataset.m) ? marcasSel.delete(b.dataset.m) : marcasSel.add(b.dataset.m);
-  try { localStorage.setItem('reventa-marcas', JSON.stringify([...marcasSel])); } catch {} pintarMarcas(); };
+// tallas
+let vistaTallas = 'guia';
+function pintarTallas() {
+  if (vistaTallas === 'guia') {
+    $('infoTallas').innerHTML = TALLA_GUIA.map(x => `<div class="color-fila"><div class="t"><b><span>${esc(x.n)}</span><span class="rot ${x.rot}">${ROT[x.rot]}</span></b><p>${esc(x.t)}</p></div></div>`).join('') +
+      '<p class="muted" style="margin-bottom:0">Las Spezial tallan algo grandes: mucha gente coge media talla menos. Orientativo; se actualiza cada mañana.</p>';
+    return;
+  }
+  const t = tablaVentas(() => true, 'talla', 'Talla', false);
+  $('infoTallas').innerHTML = t || '<p class="muted" style="margin:0">Cuando vendas pares con su talla verás aquí cuáles se venden más y más rápido.</p>';
+}
+$('segTallas').onclick = e => { const b = e.target.closest('button'); if (!b) return; vistaTallas = b.dataset.g; $('segTallas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarTallas(); };
 
 function pintarAjustes() { $('miClave').textContent = clave; }
 
 // ---------- hojas ----------
-$('fTipo').innerHTML = TIPOS.map(([t, e]) => `<option value="${t}">${e} ${t}</option>`).join('');
+$('fTipo').innerHTML = TIPOS.map(([t, e]) => `<option value="${esc(t)}">${e} ${esc(t)}</option>`).join('');
+$('fTalla').innerHTML = '<option value="">—</option>' + TALLAS.map(t => `<option>${t}</option>`).join('');
+$('fEstado').innerHTML = ESTADOS.map(t => `<option>${t}</option>`).join('');
+$('cTalla').innerHTML = '<option value="">—</option>' + TALLAS.map(t => `<option>${t}</option>`).join('');
 let editando = null;
 function calcBen() { const c = num($('fCoste').value), p = num($('fPrecio').value); $('fBen').textContent = c != null && p != null ? (p - c >= 0 ? '+' : '') + eur(Math.round((p - c) * 100) / 100) : '—'; }
 function abrirPrenda(p) {
   editando = p ? p.id : null;
-  $('tPrenda').textContent = p ? 'Editar prenda' : 'Nueva prenda';
-  $('fMarca').value = p?.marca || ''; $('fTipo').value = p?.tipo || 'Camiseta'; $('fModelo').value = p?.modelo || ''; $('fTalla').value = p?.talla || '';
-  $('fEstado').value = p?.estado || 'Nuevo con etiquetas'; $('fOrigen').value = p?.origen || ''; $('fCoste').value = p?.coste != null ? String(p.coste).replace('.', ',') : '';
+  $('tPrenda').textContent = p ? 'Editar par' : 'Nuevo par';
+  $('fTipo').value = TIPOS.some(t => t[0] === p?.tipo) ? p.tipo : 'Handball Spezial';
+  const t = p?.talla || ''; if (t && ![...$('fTalla').options].some(o => o.value === t)) $('fTalla').insertAdjacentHTML('beforeend', `<option>${esc(t)}</option>`); $('fTalla').value = t;
+  $('fModelo').value = p?.modelo || ''; $('fEstado').value = ESTADOS.includes(p?.estado) ? p.estado : 'Nuevas con caja'; $('fCodigo').value = p?.codigo || '';
+  $('fOrigen').value = p?.origen || ''; $('fCoste').value = p?.coste != null ? String(p.coste).replace('.', ',') : '';
   $('fFCompra').value = p?.fCompra || hoy(); $('fFPub').value = p?.fPub || ''; $('fPrecio').value = p?.precio != null ? String(p.precio).replace('.', ',') : '';
   chipsColor('fColor', p?.color || '');
   $('accionesEditar').classList.toggle('hidden', !p);
   $('bVender').classList.toggle('hidden', !!p?.vendida); $('bNoVendida').classList.toggle('hidden', !p?.vendida);
-  $('bBorrar').textContent = 'Borrar prenda'; $('bBorrar').dataset.ok = '';
+  $('bBorrar').textContent = 'Borrar par'; $('bBorrar').dataset.ok = '';
   calcBen(); $('hPrenda').classList.remove('hidden');
 }
 const cerrar = id => $(id).classList.add('hidden');
 $('fCoste').oninput = calcBen; $('fPrecio').oninput = calcBen;
 $('fPrenda').onsubmit = e => {
   e.preventDefault();
-  const coste = num($('fCoste').value); if (coste == null) return toast('Pon cuánto te costó');
-  const campos = {marca: $('fMarca').value.trim(), tipo: $('fTipo').value, modelo: $('fModelo').value.trim(), talla: $('fTalla').value.trim(), estado: $('fEstado').value, color: colorDe('fColor'),
-    origen: $('fOrigen').value.trim(), coste, fCompra: $('fFCompra').value || hoy(), fPub: $('fFPub').value || null, precio: num($('fPrecio').value)};
+  const coste = num($('fCoste').value); if (coste == null) return toast('Pon cuánto te costaron');
+  const campos = {marca: 'Adidas Spezial', tipo: $('fTipo').value, modelo: $('fModelo').value.trim(), talla: $('fTalla').value, estado: $('fEstado').value, color: colorDe('fColor'),
+    codigo: $('fCodigo').value.trim().toUpperCase(), origen: $('fOrigen').value.trim(), coste, fCompra: $('fFCompra').value || hoy(), fPub: $('fFPub').value || null, precio: num($('fPrecio').value)};
   if (editando) Object.assign(datos.prendas.find(p => p.id === editando), campos);
   else datos.prendas.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...campos});
-  cerrar('hPrenda'); guardar(); toast(editando ? 'Prenda actualizada' : '🏷️ Prenda añadida');
+  cerrar('hPrenda'); guardar(); toast(editando ? 'Par actualizado' : '👟 Par añadido');
 };
 $('bCancelar').onclick = () => cerrar('hPrenda');
 $('bBorrar').onclick = () => { const b = $('bBorrar'); if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Pulsa otra vez'; return; }
-  datos.prendas = datos.prendas.filter(p => p.id !== editando); cerrar('hPrenda'); guardar(); toast('Prenda borrada'); };
+  datos.prendas = datos.prendas.filter(p => p.id !== editando); cerrar('hPrenda'); guardar(); toast('Par borrado'); };
 $('bNoVendida').onclick = () => { const p = datos.prendas.find(x => x.id === editando); delete p.vendida; cerrar('hPrenda'); guardar(); toast('Venta deshecha'); };
 $('bVender').onclick = () => {
   const p = datos.prendas.find(x => x.id === editando); cerrar('hPrenda');
-  $('vNombre').textContent = [p.marca, p.modelo || p.tipo, p.talla].filter(Boolean).join(' · ');
+  $('vNombre').textContent = nombrePar(p);
   $('vPrecio').value = p.precio != null ? String(p.precio).replace('.', ',') : ''; $('vFecha').value = hoy(); $('vGastos').value = '';
   calcVenta(); $('hVender').classList.remove('hidden');
 };
@@ -580,150 +580,113 @@ $('fVender').onsubmit = e => {
   const p = datos.prendas.find(x => x.id === editando);
   p.vendida = {precio: v, fecha: $('vFecha').value || hoy(), gastos: num($('vGastos').value) || 0};
   if (!p.fPub) p.fPub = p.fCompra;
-  cerrar('hVender'); guardar(); toast(`💸 Vendida: ${beneficio(p) >= 0 ? '+' : ''}${eur(beneficio(p))}`);
+  cerrar('hVender'); guardar(); toast(`💸 Vendidas: ${beneficio(p) >= 0 ? '+' : ''}${eur(beneficio(p))}`);
 };
 $('bCancelarV').onclick = () => cerrar('hVender');
 document.querySelectorAll('.hoja').forEach(h => h.onclick = e => { if (e.target === h) h.classList.add('hidden'); });
 
-// ---------- calculadora: ¿me compensa comprarla? ----------
+// ---------- calculadora: ¿me compensa comprarlas? ----------
 const rango = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/); return m ? [num(m[1]), num(m[2])] : null; };
 const tope = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)/); return m ? num(m[1]) : null; };
-const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-function tipoDe(nombre) {
-  const n = nombre.toLowerCase();
-  for (const [re, t] of [[/sudadera|cremallera|hoodie/, 'Sudadera'], [/plumas|nuptse|puffer|acolchad|chaqueta|cortavientos|windrunner|polar|denali|synchilla|retro|better sweater|cazadora|trucker|detroit|firebird|sobrecamisa/, 'Chaqueta'],
-    [/abrigo/, 'Abrigo'], [/vaquero|501|505|550 vintage/, 'Vaqueros'], [/camisa|oxford/, 'Camisa'], [/polo/, 'Polo'], [/jersey|punto/, 'Jersey'], [/tech fleece|chándal/, 'Chándal'],
-    [/samba|gazelle|air force|air max|530|550|9060|2002r|zapatilla/, 'Zapatillas'], [/gorro|gorra/, 'Gorra'], [/camiseta/, 'Camiseta']]) if (re.test(n)) return t;
-  return null;
-}
-$('cTipo').innerHTML = TIPOS.map(([t, e]) => `<option value="${t}">${e} ${t}</option>`).join('');
-const OTRA = '__otra', OTRO = '__otro';
-const calcMarca = () => $('cMarca').value === OTRA ? $('cOtraMarca').value.trim() : $('cMarca').value;
-const calcGuia = () => GUIA.find(b => igual(b.m, calcMarca()));
+const OTRO = '__otro';
+$('cMarca').innerHTML = TIPOS.map(([t, e]) => `<option value="${esc(t)}">${e} ${esc(t)}</option>`).join('');
+const calcGuia = () => GUIA.find(b => b.m === $('cMarca').value);
 const calcModelo = () => { const b = calcGuia(), i = $('cModelo').value; return b && i !== OTRO ? b.modelos[+i] : null; };
-function abrirCalc() {
-  const propias = [...new Set(datos.prendas.map(p => p.marca).filter(m => m && !GUIA.some(b => igual(b.m, m))))];
-  const actual = $('cMarca').value;
-  $('cMarca').innerHTML = GUIA.map(b => `<option value="${esc(b.m)}">${esc(b.m)}</option>`).join('') +
-    (propias.length ? `<optgroup label="Tus marcas">${propias.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</optgroup>` : '') +
-    `<option value="${OTRA}">Otra marca…</option>`;
-  if (actual && [...$('cMarca').options].some(o => o.value === actual)) $('cMarca').value = actual;
-  else { $('cMarca').value = GUIA[0].m; cambiarMarca(); }
-  if (!$('cColor').children.length) chipsColor('cColor', '');
-  calcular(); $('hCalc').classList.remove('hidden');
-}
+const calcColor = () => calcModelo()?.col || colorDe('cColor');
+function abrirCalc() { if (!$('cModelo').options.length) { chipsColor('cColor', ''); cambiarMarca(); } calcular(); $('hCalc').classList.remove('hidden'); }
 function cambiarMarca() {
-  $('cOtraMarcaBox').classList.toggle('hidden', $('cMarca').value !== OTRA);
   const b = calcGuia();
-  $('cModelo').innerHTML = (b ? b.modelos.map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('') : '') + `<option value="${OTRO}">Otro modelo</option>`;
+  $('cModelo').innerHTML = (b ? b.modelos.map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('') : '') + `<option value="${OTRO}">Otro color</option>`;
   cambiarModelo();
 }
 function cambiarModelo() {
-  const x = calcModelo();
-  if (x) { const t = tipoDe(x.n); if (t) $('cTipo').value = t; const r = rango(x.v); $('cVenta').value = r ? String(Math.round((r[0] + r[1]) / 2)) : ''; }
-  else { const h = historial(calcMarca(), $('cTipo').value); $('cVenta').value = h.mt.length ? String(Math.round(media(h.mt.map(p => p.vendida.precio)))) : ''; }
+  const x = calcModelo(), b = calcGuia();
+  $('cColorBox').classList.toggle('hidden', !!x);
+  let r = x ? rango(x.v) : null;
+  if (!x) { const h = vendidas().filter(p => p.tipo === $('cMarca').value && (!colorDe('cColor') || p.color === colorDe('cColor')));
+    if (h.length) { const m = Math.round(media(h.map(p => p.vendida.precio))); r = [m, m]; } else if (b) r = rango(b.rango); }
+  $('cVenta').value = r ? String(Math.round((r[0] + r[1]) / 2)) : '';
   calcular();
 }
-function historial(marca, tipo) {
-  const v = vendidas();
-  return {mt: v.filter(p => igual(p.marca, marca) && p.tipo === tipo), m: v.filter(p => igual(p.marca, marca)), t: v.filter(p => p.tipo === tipo)};
-}
 function calcular() {
-  const marca = calcMarca(), tipo = $('cTipo').value, b = calcGuia(), x = calcModelo(), h = historial(marca, tipo);
+  const tipo = $('cMarca').value, b = calcGuia(), x = calcModelo(), color = calcColor(), talla = $('cTalla').value, tr = tramoTalla(talla);
   const coste = num($('cCoste').value), venta = num($('cVenta').value), gastos = num($('cGastos').value) || 0;
-  // pista con lo que sabemos
+  const v = vendidas(), deModelo = v.filter(p => p.tipo === tipo), deColor = deModelo.filter(p => color && p.color === color), deTalla = v.filter(p => talla && p.talla === talla);
   const pistas = [];
-  if (x) pistas.push(`Guía: se revende a ${x.v}; págalo ${x.c}.`);
-  else if (b) pistas.push(`Guía de ${b.m}: se suele revender a ${b.rango}.`);
-  const ref = h.mt.length ? h.mt : h.m;
-  if (ref.length) pistas.push(`Tus ventas de ${marca}${h.mt.length ? ' (' + tipo.toLowerCase() + ')' : ''}: ${ref.length}, a ${eur(Math.round(media(ref.map(p => p.vendida.precio))))} de media.`);
-  const color = colorDe('cColor');
-  if (color) {
-    const vc = vendidas().filter(p => p.color === color), vct = vc.filter(p => p.tipo === tipo), gc = guiaColor(color, tipo);
-    const base = vct.length ? vct : vc;
-    pistas.push(base.length ? `En ${color.toLowerCase()}${vct.length ? ' (' + tipo.toLowerCase() + ')' : ''} has vendido ${base.length}, en ${Math.round(media(base.map(diasVenta)))} días de media.`
-      : `${color} en ${(grupoDeTipo(tipo)?.g || 'esta prenda').toLowerCase()}: ${ROT[gc.rot].toLowerCase()} según la guía.`);
-  }
-  $('cPista').textContent = pistas.join(' ');
-  // días estimados: primero tus ventas más parecidas, luego la guía
-  const fuenteD = [[h.mt, `${marca} · ${tipo.toLowerCase()}`], [h.m, marca], [h.t, tipo.toLowerCase()]].find(([a]) => a.length);
+  if (x) pistas.push(`Guía: se revenden a ${x.v}; págalas ${x.c}.`); else if (b) pistas.push(`Guía de ${b.m}: se suelen revender a ${b.rango}.`);
+  if (deColor.length) pistas.push(`Tus ventas de este modelo en ${color.toLowerCase()}: ${deColor.length}, a ${eur(Math.round(media(deColor.map(p => p.vendida.precio))))} de media.`);
+  else if (color) { const gc = guiaColor(color, tipo); pistas.push(`${color} en ${tipo}: ${ROT[gc.rot].toLowerCase()} según la guía.`); }
+  if (talla) pistas.push(deTalla.length ? `En talla ${talla} has vendido ${deTalla.length}, en ${Math.round(media(deTalla.map(diasVenta)))} días de media.` : tr ? `Talla ${talla}: ${ROT[tr.rot].toLowerCase()} (${tr.t.charAt(0).toLowerCase() + tr.t.slice(1)})` : '');
+  $('cPista').textContent = pistas.filter(Boolean).join(' ');
+  const fuenteD = [[deColor, `este modelo en ${(color || '').toLowerCase()}`], [deModelo, tipo], [deTalla, 'talla ' + talla]].find(([a]) => a.length);
   const dEst = fuenteD ? media(fuenteD[0].map(diasVenta)) : null;
-  const txtDias = fuenteD ? `Con tus ventas de ${fuenteD[1]}, tarda unos <b>${Math.round(dEst)} días</b> en venderse${fuenteD[0].length < 3 ? ' (aún con pocos datos)' : ''}.`
-    : b ? `Aún no has vendido de esta marca. Según la guía: ${ROT[b.rot].toLowerCase()}.` : 'Aún no tienes ventas parecidas para saber cuánto tarda.';
+  const txtDias = fuenteD ? `Con tus ventas de ${fuenteD[1]}, tardan unos <b>${Math.round(dEst)} días</b> en venderse${fuenteD[0].length < 3 ? ' (aún con pocos datos)' : ''}.`
+    : b ? `Aún no has vendido este modelo. Según la guía: ${ROT[b.rot].toLowerCase()}.` : 'Aún no tienes ventas parecidas para saber cuánto tardan.';
   if (coste == null || venta == null || coste <= 0) {
-    $('cResultado').innerHTML = `<p class="pista">Pon lo que te cuesta y a cuánto la venderías para ver si compensa. ${txtDias}</p>`; return;
+    $('cResultado').innerHTML = `<p class="pista">Pon lo que te cuestan y a cuánto las venderías para ver si compensa. ${txtDias}</p>`; return;
   }
-  const ben = Math.round((venta - coste - gastos) * 100) / 100, mult = venta / coste, maxPagar = x ? tope(x.c) : Math.floor(venta / 2.5);
-  let nivel;
+  const ben = Math.round((venta - coste - gastos) * 100) / 100, maxPagar = x ? tope(x.c) : Math.floor((venta - gastos) - 15);
+  let nivel, motivo = '';
   if (ben <= 0) nivel = 'no';
-  else if (x && maxPagar != null) nivel = coste <= maxPagar ? 'si' : coste <= maxPagar * 1.15 ? 'justo' : 'no';
-  else nivel = mult >= 2.5 ? 'si' : mult >= 1.8 ? 'justo' : 'no';
-  if (nivel === 'si' && dEst != null && dEst > 30) nivel = 'justo';
-  const titulo = {si: '✅ Cómprala', justo: '🤔 Justo: intenta bajarla', no: '❌ No compensa'}[nivel];
-  const exp = {si: `Te deja buen margen: la vendes por ${mult.toFixed(1).replace('.', ',')} veces lo que pagas.`,
-    justo: dEst != null && dEst > 30 && ben > 0 && (x ? coste <= maxPagar : mult >= 2.5) ? 'El precio está bien, pero esto te tarda mucho en venderse: tendrás el dinero parado.' : `Ganas algo, pero poco. Intenta pagar ${eur(maxPagar)} o menos.`,
-    no: ben <= 0 ? 'A ese precio pierdes dinero.' : `Pagas demasiado para lo que se revende. Como mucho ${eur(maxPagar)}.`}[nivel];
-  $('cResultado').innerHTML = `<div class="veredicto ${nivel}"><div class="v1">${titulo}</div><div class="v2">${exp}</div><div class="v2">${txtDias}</div></div>
+  else if (maxPagar != null) nivel = coste <= maxPagar ? 'si' : coste <= maxPagar * 1.12 ? 'justo' : 'no';
+  if (nivel === 'si' && ben < 10) { nivel = 'justo'; motivo = 'ganancia'; }
+  if (nivel === 'si' && tr && tr.rot === 'ba') { nivel = 'justo'; motivo = 'talla'; }
+  if (nivel === 'si' && dEst != null && dEst > 30) { nivel = 'justo'; motivo = 'lento'; }
+  const titulo = {si: '✅ Cómpralas', justo: '🤔 Justo: intenta bajarlas', no: '❌ No compensa'}[nivel];
+  const exp = {si: `Te dejan ${eur(ben)} limpios por el par.`,
+    justo: motivo === 'talla' ? 'El precio está bien, pero esa talla se vende poco: pueden tardar mucho.' : motivo === 'lento' ? 'El precio está bien, pero esto te tarda mucho en venderse: tendrás el dinero parado.'
+      : motivo === 'ganancia' ? 'Ganas muy poco para el trabajo que lleva. Intenta que te las dejen más baratas.' : `Ganas algo, pero poco. Intenta pagar ${eur(maxPagar)} o menos.`,
+    no: ben <= 0 ? 'A ese precio pierdes dinero.' : `Pagas demasiado para lo que se revenden. Como mucho ${eur(maxPagar)}.`}[nivel];
+  $('cResultado').innerHTML = `<div class="veredicto ${nivel}"><div class="v1">${titulo}</div><div class="v2">${exp}</div><div class="v2">${txtDias}</div>
+      <div class="v2">⚠️ Antes de pagar, comprueba que son originales (Guía → «¿Son originales?»).</div></div>
     <div class="cifras"><div><b class="${ben >= 0 ? 'gain' : 'loss'}">${ben >= 0 ? '+' : ''}${eur(ben)}</b><span>Ganarías</span></div>
       <div><b>${Math.round(ben / coste * 100)} %</b><span>Margen</span></div>
-      <div><b>${eur(maxPagar)}</b><span>Paga como mucho</span></div></div>
+      <div><b>${eur(Math.max(0, maxPagar))}</b><span>Paga como mucho</span></div></div>
     ${x ? `<div class="modelo" style="border:0;padding-bottom:0"><a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver precios en Vinted ↗</a></div>` : ''}`;
 }
-$('cMarca').onchange = cambiarMarca; $('cModelo').onchange = cambiarModelo;
-$('cOtraMarca').oninput = calcular; $('cTipo').onchange = calcular;
+$('cMarca').onchange = cambiarMarca; $('cModelo').onchange = cambiarModelo; $('cTalla').onchange = calcular;
 ['cCoste', 'cVenta', 'cGastos'].forEach(id => $(id).oninput = calcular);
 $('fCalc').onsubmit = e => e.preventDefault();
 $('bCerrarCalc').onclick = () => cerrar('hCalc');
 $('bCalcAnadir').onclick = () => {
-  const coste = num($('cCoste').value); if (coste == null) return toast('Pon cuánto te cuesta');
-  const x = calcModelo(), marca = calcMarca(), tipo = $('cTipo').value, venta = num($('cVenta').value);
+  const coste = num($('cCoste').value); if (coste == null) return toast('Pon cuánto te cuestan');
+  const x = calcModelo(), tipo = $('cMarca').value, venta = num($('cVenta').value), color = calcColor(), talla = $('cTalla').value;
   cerrar('hCalc'); abrirPrenda(null);
-  $('fMarca').value = marca; $('fTipo').value = tipo; $('fModelo').value = x ? x.n : ''; chipsColor('fColor', colorDe('cColor'));
+  $('fTipo').value = tipo; $('fModelo').value = x && !/^Spezial|^Otros|^Handball Pro|^Bold|^Piel/.test(x.n) ? x.n : ''; $('fTalla').value = talla; chipsColor('fColor', color);
   $('fCoste').value = String(coste).replace('.', ','); $('fPrecio').value = venta != null ? String(venta).replace('.', ',') : ''; calcBen();
 };
 
 // ---------- anuncio para Vinted ----------
-const sinTildes = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const hashtag = s => '#' + sinTildes(s).toLowerCase().replace(/[^a-z0-9ñ]/g, '');
-const ESTADO_CORTO = {'Nuevo con etiquetas': 'nuevo con etiqueta', 'Nuevo sin etiquetas': 'nuevo sin etiqueta', 'Muy bueno': 'muy buen estado', 'Bueno': 'buen estado', 'Satisfactorio': ''};
-function prendaForm() {
-  return {marca: $('fMarca').value.trim(), tipo: $('fTipo').value, modelo: $('fModelo').value.trim(), talla: $('fTalla').value.trim(), estado: $('fEstado').value};
-}
+function parForm() { return {tipo: $('fTipo').value, modelo: $('fModelo').value.trim(), talla: $('fTalla').value, estado: $('fEstado').value, color: colorDe('fColor'), codigo: $('fCodigo').value.trim().toUpperCase()}; }
 function generarAnuncio() {
-  const p = prendaForm(), color = $('aColor').value.trim(), medidas = $('aMedidas').value.trim(), det = $('aDetalles').value.trim();
-  const modelo = p.modelo && !igual(p.modelo, p.tipo) ? p.modelo : '';
-  const titulo = [p.marca, modelo || p.tipo, color.toLowerCase(), p.talla ? 'talla ' + p.talla.toUpperCase() : '', ESTADO_CORTO[p.estado] || '']
-    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-  $('aTitulo').value = titulo.charAt(0).toUpperCase() + titulo.slice(1);
-  // palabras clave: de la guía (modelo que más se parezca) + lo que has puesto
-  const b = GUIA.find(x => igual(x.m, p.marca));
-  let claves = [];
-  if (b) {
-    const pal = new Set(sinTildes(modelo + ' ' + p.tipo).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2));
-    const mejor = b.modelos.map(x => ({x, n: sinTildes(x.n + ' ' + x.q).toLowerCase().split(/[^a-z0-9]+/).filter(w => pal.has(w)).length})).sort((a, c) => c.n - a.n)[0];
-    if (mejor && mejor.n) claves = mejor.x.q.split(/\s+/);
-  }
-  const tags = [...new Set([p.marca.replace(/\s+/g, ''), p.tipo, ...claves.filter(w => !sinTildes(p.marca).toLowerCase().includes(sinTildes(w).toLowerCase())), ...(/vintage|90s|retro/i.test(modelo) ? ['vintage', 'ropavintage'] : []),
-    color.split(/[\s,]+/)[0], 'original', 'streetwear'].filter(Boolean).map(hashtag))].filter(t => t.length > 2).slice(0, 10);
-  const est = p.estado + (det ? ' · ' + det : p.estado.startsWith('Nuevo') ? '' : ', sin defectos');
+  const p = parForm(), cm = $('aPlantilla').value.trim(), caja = $('aCaja').value === 'si', det = $('aDetalles').value.trim();
+  const nombreColor = p.modelo || p.color;
+  const titulo = [TITULO_TIPO[p.tipo] || 'Adidas Spezial', nombreColor, p.talla ? 'talla ' + p.talla : '', ESTADO_CORTO[p.estado] || ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  $('aTitulo').value = titulo;
+  const nuevas = p.estado.startsWith('Nuevas');
+  const est = p.estado + (det ? ' · ' + det : nuevas ? '' : ', sin defectos');
+  const tags = [...new Set(['adidas', 'spezial', 'handballspezial', 'adidasspezial', p.color, p.tipo === 'Spezial Mundial / clubes' ? 'mundial2026' : '', p.talla ? 'talla' + String(tallaNum(p.talla)).replace('.', '') : '', 'zapatillas', 'originales'].filter(Boolean).map(hashtag))];
   $('aDesc').value = [
-    `${modelo ? p.marca + ' ' + modelo : p.tipo + ' ' + p.marca} 100 % original ✅`, '',
-    p.talla ? `📏 Talla: ${p.talla.toUpperCase()}` : null,
-    medidas ? `📐 Medidas (en plano): ${medidas}` : null,
-    color ? `🎨 Color: ${color}` : null,
-    `✨ Estado: ${est}`, '',
-    '📦 Envío en 24–48 h, bien empaquetado.',
-    '💬 Acepto ofertas razonables. Si te llevas varias prendas, te hago precio por el lote.',
-    '❓ Pregúntame lo que necesites, contesto rápido.', '',
+    `${TITULO_TIPO[p.tipo] || 'Adidas Spezial'}${nombreColor ? ' ' + nombreColor : ''} 100 % originales ✅`, '',
+    p.talla ? `📏 Talla: EU ${p.talla}${cm ? ` (plantilla ${cm.replace('.', ',')} cm)` : ''}` : null,
+    'ℹ️ Las Spezial tallan algo grandes: si dudas entre dos tallas, coge la pequeña.',
+    p.color ? `🎨 Color: ${nombreColor && !sinTildes(nombreColor).toLowerCase().includes(sinTildes(p.color).toLowerCase()) ? nombreColor + ' (' + p.color.toLowerCase() + ')' : nombreColor}` : null,
+    `✨ Estado: ${est}`,
+    caja ? '📦 Con su caja original.' : null,
+    p.codigo ? `🔎 Código de artículo ${p.codigo} (en la etiqueta interior), para que compruebes que son originales.` : null, '',
+    '🚚 Envío en 24–48 h, bien protegidas.',
+    '💬 Acepto ofertas razonables. Pregúntame lo que necesites, contesto rápido.', '',
     tags.join(' ')].filter(l => l !== null).join('\n');
 }
 $('bAnuncio').onclick = () => {
-  const p = prendaForm(); if (!p.marca) return toast('Pon primero la marca');
-  $('aNombre').textContent = [p.marca, p.modelo || p.tipo, p.talla].filter(Boolean).join(' · ');
-  if (colorDe('fColor')) $('aColor').value = colorDe('fColor').replace(' / ', ' ');
+  const p = parForm(); if (!p.color && !p.modelo) return toast('Elige primero el color');
+  $('aNombre').textContent = nombrePar(p);
+  $('aCaja').value = p.estado === 'Nuevas con caja' ? 'si' : $('aCaja').value;
   generarAnuncio(); $('hAnuncio').classList.remove('hidden');
 };
-['aColor', 'aMedidas', 'aDetalles'].forEach(id => $(id).oninput = generarAnuncio);
+['aPlantilla', 'aDetalles'].forEach(id => $(id).oninput = generarAnuncio); $('aCaja').onchange = generarAnuncio;
 $('fAnuncio').onsubmit = e => e.preventDefault();
 async function copiar(id, msg) { try { await navigator.clipboard.writeText($(id).value); toast(msg); } catch { $(id).select(); toast('Mantén pulsado para copiar'); } }
 $('bCopTitulo').onclick = () => copiar('aTitulo', 'Título copiado');
@@ -732,10 +695,10 @@ $('bCerrarAnuncio').onclick = () => cerrar('hAnuncio');
 
 // ---------- navegación y ajustes ----------
 $('bAnadir').onclick = () => abrirPrenda(null);
+$('bCalc').onclick = abrirCalc;
 ['fColor', 'cColor'].forEach(id => $(id).onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return;
   const on = !b.classList.contains('on'); $(id).querySelectorAll('button').forEach(x => x.classList.remove('on')); if (on) b.classList.add('on');
-  if (id === 'cColor') calcular(); });
-$('bCalc').onclick = abrirCalc;
+  if (id === 'cColor') cambiarModelo(); });
 $('segDias').onclick = e => { const b = e.target.closest('button'); if (!b) return; agruparDias = b.dataset.g; $('segDias').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarDias(); };
 document.addEventListener('click', e => { const it = e.target.closest('.item[data-id]'); if (it) abrirPrenda(datos.prendas.find(p => p.id === it.dataset.id)); });
 document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; scrollTo(0, 0); pintar(); } };
@@ -750,9 +713,9 @@ $('bUsarClave').onclick = async () => {
   datos = d; guardarLocal(); $('otraClave').value = ''; pintar(); toast('✅ Datos recuperados');
 };
 $('bCsv').onclick = async () => {
-  const cab = ['Marca', 'Tipo', 'Modelo', 'Talla', 'Estado', 'Color', 'Origen', 'Coste', 'Fecha compra', 'Publicada', 'Precio Vinted', 'Vendida', 'Precio venta', 'Gastos', 'Beneficio', 'Días hasta venta'];
+  const cab = ['Modelo', 'Color', 'Nombre del color', 'Talla', 'Estado', 'Código', 'Origen', 'Coste', 'Fecha compra', 'Publicadas', 'Precio Vinted', 'Vendidas', 'Precio venta', 'Gastos', 'Beneficio', 'Días hasta venta'];
   const f = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const csv = [cab, ...datos.prendas.map(p => [p.marca, p.tipo, p.modelo, p.talla, p.estado, p.color, p.origen, p.coste, p.fCompra, p.fPub, p.precio, p.vendida?.fecha, p.vendida?.precio, p.vendida?.gastos, beneficio(p), diasVenta(p)])]
+  const csv = [cab, ...datos.prendas.map(p => [p.tipo, p.color, p.modelo, p.talla, p.estado, p.codigo, p.origen, p.coste, p.fCompra, p.fPub, p.precio, p.vendida?.fecha, p.vendida?.precio, p.vendida?.gastos, beneficio(p), diasVenta(p)])]
     .map(r => r.map(v => f(typeof v === 'number' ? String(v).replace('.', ',') : v)).join(';')).join('\n');
   try { await navigator.clipboard.writeText(csv); toast('CSV copiado: pégalo en Excel o Sheets'); } catch { toast('No se pudo copiar'); }
 };
