@@ -147,7 +147,9 @@ nav button.on{background:var(--card2);color:var(--acc)}
       <div class="chips" id="chipsMarcas"></div></div>
     <div id="infoMarcas"></div>
     <div class="card"><h2>¿Qué colores se venden más?</h2>
-      <div class="seg" id="segColores"><button data-g="mios" class="on">Mis ventas</button><button data-g="guia">Guía</button></div>
+      <p class="muted" style="margin-top:0">Elige el tipo de prenda: el color que mejor se vende cambia mucho de unas zapatillas a un polo.</p>
+      <div class="chips" id="chipsTipoColor" style="margin-bottom:12px"></div>
+      <div class="seg" id="segColores"><button data-g="guia" class="on">Guía</button><button data-g="mios">Mis ventas</button></div>
       <div id="infoColores"></div></div>
     <div class="card"><h2>Reglas que funcionan</h2><ul class="consejos" style="padding-left:18px;margin:0">
       <li>Para ganar dinero de verdad, vende al menos a <b>2,5 veces</b> lo que te costó.</li>
@@ -258,6 +260,49 @@ const COLORES = [
   ['Rosa', '#e6a1b8', 'ba', 'Más lento en ropa de chico.'],
   ['Morado', '#7a4fa0', 'ba', 'Más lento; mejor solo en piezas vintage concretas.'],
   ['Multicolor', 'linear-gradient(135deg,#c23b32,#e8c547,#3f73c4)', 'me', 'Bloques de color y estampados de los 90 se venden bien en vintage.'],
+];
+// Colores que mejor se venden según el tipo de prenda (orientativo: consejos de revendedores y tendencias de la temporada)
+const COLOR_TIPO = [
+  {g: 'Sudaderas', tipos: ['Sudadera'], nota: 'Los neutros mandan: se combinan con todo y son lo primero que se busca.', c: [
+    ['Negro', 'mx', 'El que antes se vende, sobre todo con logo grande.'], ['Gris', 'mx', 'El clásico de Nike, Champion y Carhartt.'],
+    ['Azul marino', 'al', 'Seguro en Ralph Lauren, Tommy y Lacoste.'], ['Verde', 'al', 'Verde oliva o botella, muy de moda en Carhartt.'],
+    ['Marrón', 'al', 'Tonos tierra de Carhartt y estilo workwear.'], ['Beige / crema', 'al', 'Tendencia; queda bien en fotos.'],
+    ['Rojo', 'me', 'Bien en vintage de los 90; en básicos tarda.'], ['Blanco', 'me', 'Se nota cualquier mancha: solo si está perfecta.']]},
+  {g: 'Camisetas', tipos: ['Camiseta'], nota: 'Básicos en blanco y negro; las vintage con estampado van por el diseño, no por el color.', c: [
+    ['Blanco', 'mx', 'El básico que más sale, si está impecable.'], ['Negro', 'mx', 'Igual de seguro; perfecto para estampados.'],
+    ['Gris', 'al', 'Gris jaspeado en vintage y deportivas.'], ['Multicolor', 'al', 'Gráficas vintage de grupos, deporte o los 90.'],
+    ['Azul marino', 'al', 'Bien en marcas clásicas.'], ['Beige / crema', 'me', 'Funciona en estilo «old money».']]},
+  {g: 'Polos', tipos: ['Polo'], nota: 'Aquí ganan los colores clásicos de Ralph Lauren y Lacoste.', c: [
+    ['Azul marino', 'mx', 'El color estrella del polo de marca.'], ['Blanco', 'mx', 'Muy buscado en primavera y verano.'],
+    ['Verde', 'al', 'Verde botella o el verde Lacoste.'], ['Negro', 'al', 'Seguro, aunque menos típico.'],
+    ['Azul', 'al', 'Azul celeste, muy de Ralph Lauren.'], ['Rojo', 'al', 'Rojo y burdeos se venden bien en polos.'],
+    ['Rosa', 'me', 'El rosa Ralph Lauren tiene su público.'], ['Amarillo', 'me', 'Vende en verano, el resto del año tarda.']]},
+  {g: 'Camisas', tipos: ['Camisa'], nota: 'La camisa Oxford manda: azul claro y blanco.', c: [
+    ['Azul', 'mx', 'Azul celeste Oxford: la más buscada.'], ['Blanco', 'mx', 'Básico que siempre sale.'],
+    ['Azul marino', 'al', 'Bien en camisas de marca.'], ['Multicolor', 'al', 'Rayas y cuadros en Ralph Lauren y Tommy.'],
+    ['Rosa', 'me', 'Rosa Oxford, con público fiel.'], ['Beige / crema', 'me', 'Lino y tonos claros en verano.']]},
+  {g: 'Jerséis', tipos: ['Jersey'], nota: 'Tonos de invierno y estilo «old money».', c: [
+    ['Azul marino', 'mx', 'El jersey de ochos clásico.'], ['Beige / crema', 'mx', 'Crema y blanco roto, muy de moda.'],
+    ['Gris', 'al', 'Seguro y fácil de combinar.'], ['Verde', 'al', 'Verde botella, muy buscado en invierno.'],
+    ['Marrón', 'al', 'Tonos camel y chocolate.'], ['Negro', 'al', 'Se vende, pero hay mucha oferta.'], ['Rojo', 'me', 'Sobre todo en Navidad.']]},
+  {g: 'Chaquetas y abrigos', tipos: ['Chaqueta', 'Abrigo'], nota: 'Negro y tonos tierra; en montaña y retro, los colores vivos también venden.', c: [
+    ['Negro', 'mx', 'El plumas negro es lo que más rápido sale.'], ['Verde', 'al', 'Verde oliva y caqui (Carhartt, Patagonia, TNF).'],
+    ['Marrón', 'al', 'El marrón Carhartt Detroit es de lo más rentable.'], ['Beige / crema', 'al', 'Forros polares y abrigos claros.'],
+    ['Azul marino', 'al', 'Abrigos y chaquetas clásicas.'], ['Amarillo', 'me', 'En The North Face retro sí; en lo demás tarda.'],
+    ['Naranja', 'me', 'Igual que el amarillo: piezas de montaña.'], ['Multicolor', 'me', 'Bloques de color de los 90.'], ['Gris', 'me', 'Normal, sin más.']]},
+  {g: 'Chándal', tipos: ['Chándal'], nota: 'Lo retro de Adidas y Nike: aquí los colores llamativos sí funcionan.', c: [
+    ['Negro', 'mx', 'El más seguro (Tech Fleece, Firebird).'], ['Gris', 'al', 'Muy buscado en Tech Fleece.'],
+    ['Azul marino', 'al', 'Clásico en chaquetas de chándal.'], ['Multicolor', 'al', 'Bloques de color y cortavientos de los 90.'],
+    ['Rojo', 'al', 'Chaqueta Firebird roja o retro.'], ['Verde', 'me', 'Verde retro, más de nicho.']]},
+  {g: 'Zapatillas', tipos: ['Zapatillas', 'Zapatos'], nota: 'Blanco antes que nada; luego los colores de cada modelo de moda.', c: [
+    ['Blanco', 'mx', 'Air Force 1, 530, 550: lo primero que se busca.'], ['Negro', 'al', 'Samba y Gazelle negras, Air Max.'],
+    ['Gris', 'al', 'New Balance gris: muy buscadas (530, 2002R, 9060).'], ['Beige / crema', 'al', 'Crema y tonos arena, muy de tendencia.'],
+    ['Verde', 'me', 'Samba y Gazelle verdes tienen su público.'], ['Multicolor', 'me', 'Según el modelo; mejor si es una combinación conocida.'],
+    ['Rojo', 'me', 'Bien en Gazelle o Jordan; en otros tarda.'], ['Rosa', 'ba', 'Más lenta en tallas de chico.']]},
+  {g: 'Pantalones', tipos: ['Pantalón', 'Vaqueros'], nota: 'Vaquero azul por encima de todo; en pantalón de tela, tonos tierra.', c: [
+    ['Azul', 'mx', 'Vaquero azul (Levi\'s 501): el que más sale.'], ['Negro', 'al', 'Vaquero negro y pantalones de vestir.'],
+    ['Beige / crema', 'al', 'Chinos y pantalones claros.'], ['Marrón', 'al', 'Carhartt de trabajo y pana.'],
+    ['Verde', 'me', 'Cargo verde oliva.'], ['Gris', 'me', 'Vaquero gris y chándal.'], ['Blanco', 'ba', 'Poca demanda fuera del verano.']]},
 ];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -452,23 +497,35 @@ function pintarMarcas() {
   pintarColores();
   $('fuenteMarcas').textContent = `Datos de estudios de mercado de Vinted y de reventa, se actualizan cada mañana. Última actualización: ${GUIA_FECHA}.`;
 }
-let vistaColores = 'mios';
+let vistaColores = 'guia', grupoColor = 'Todas';
+try { grupoColor = localStorage.getItem('reventa-grupo-color') || 'Todas'; } catch {}
+const grupoDeTipo = t => COLOR_TIPO.find(x => x.tipos.includes(t));
+function guiaColor(color, tipo) { const gr = grupoDeTipo(tipo), x = gr && gr.c.find(c => c[0] === color);
+  return x ? {rot: x[1], txt: x[2]} : gr ? {rot: 'ba', txt: 'No es de los colores que mejor se venden en este tipo de prenda.'} : {rot: colorInfo(color)[2], txt: colorInfo(color)[3]}; }
 function pintarColores() {
+  const gr = COLOR_TIPO.find(x => x.g === grupoColor);
+  $('chipsTipoColor').innerHTML = ['Todas', ...COLOR_TIPO.map(x => x.g)].map(g => `<button type="button" data-g="${esc(g)}" class="${g === grupoColor ? 'on' : ''}">${esc(g)}</button>`).join('');
   if (vistaColores === 'guia') {
-    $('infoColores').innerHTML = COLORES.map(([c, , r, t]) => `<div class="color-fila">${dot(c)}<div class="t"><b><span>${esc(c)}</span><span class="rot ${r}">${ROT[r]}</span></b><p>${esc(t)}</p></div></div>`).join('') +
-      '<p class="muted" style="margin-bottom:0">Orientativo: sale de consejos de revendedores y de las tendencias de la temporada. Vinted no publica datos de ventas por color, así que lo que manda son tus ventas.</p>';
+    const filas = gr ? gr.c.map(([c, r, t]) => [c, r, t]) : COLORES.map(([c, , r, t]) => [c, r, t]);
+    const resto = gr ? COLORES.map(c => c[0]).filter(c => !gr.c.some(x => x[0] === c)) : [];
+    $('infoColores').innerHTML = (gr ? `<p class="muted" style="margin:0 0 6px">${esc(gr.nota)}</p>` : '') +
+      filas.map(([c, r, t], i) => `<div class="color-fila">${dot(c)}<div class="t"><b><span>${i + 1}. ${esc(c)}</span><span class="rot ${r}">${ROT[r]}</span></b><p>${esc(t)}</p></div></div>`).join('') +
+      (resto.length ? `<p class="muted">El resto (${resto.map(c => c.toLowerCase()).join(', ')}) se mueve más lento en ${gr.g.toLowerCase()}: cómpralos solo muy baratos.</p>` : '') +
+      '<p class="muted" style="margin-bottom:0">Orientativo: sale de consejos de revendedores y de las tendencias de la temporada. Vinted no publica datos de ventas por color, así que lo que más manda son tus ventas.</p>';
     return;
   }
   const g = {};
-  for (const p of datos.prendas) { if (!p.color) continue; (g[p.color] ||= {v: [], s: 0}); p.vendida ? g[p.color].v.push(p) : g[p.color].s++; }
+  for (const p of datos.prendas) { if (!p.color || (gr && !gr.tipos.includes(p.tipo))) continue; (g[p.color] ||= {v: [], s: 0}); p.vendida ? g[p.color].v.push(p) : g[p.color].s++; }
   const filas = Object.entries(g).map(([c, x]) => ({c, n: x.v.length, s: x.s, d: media(x.v.map(diasVenta)), b: media(x.v.map(beneficio))}))
     .sort((a, b) => b.n - a.n || (a.d ?? 999) - (b.d ?? 999));
-  const sinColor = vendidas().filter(p => !p.color).length;
+  const sinColor = vendidas().filter(p => !p.color && (!gr || gr.tipos.includes(p.tipo))).length;
+  const que = gr ? gr.g.toLowerCase() : 'prendas';
   $('infoColores').innerHTML = filas.length ? `<table><tr><th>Color</th><th>Vendidas</th><th>Días</th><th>Benef. medio</th><th>Stock</th></tr>` +
     filas.map(f => `<tr><td>${dot(f.c)}${esc(f.c)}</td><td>${f.n}</td><td>${f.d == null ? '—' : Math.round(f.d)}</td><td class="${f.b == null ? '' : f.b >= 0 ? 'gain' : 'loss'}">${f.b == null ? '—' : eur(Math.round(f.b * 100) / 100)}</td><td>${f.s}</td></tr>`).join('') + '</table>' +
-    `<p class="muted" style="margin-bottom:0">Arriba, lo que más vendes. Fíjate en los días: un color que vende mucho y rápido es el que te conviene comprar.${sinColor ? ` Tienes ${sinColor} ${sinColor === 1 ? 'venta' : 'ventas'} sin color: ábrelas y márcalo para que cuenten.` : ''}</p>`
-    : `<p class="muted" style="margin:0">Aún no hay prendas con color. Al añadir o editar una prenda, elige su color y aquí verás cuáles vendes más y más rápido.${sinColor ? ` Puedes marcarlo también en tus ${sinColor} ventas anteriores.` : ''} Mientras, mira la pestaña «Guía».</p>`;
+    `<p class="muted" style="margin-bottom:0">Tus ${que} por color. Arriba, lo que más vendes; fíjate en los días: el color que vende mucho y rápido es el que te conviene comprar.${sinColor ? ` Tienes ${sinColor} ${sinColor === 1 ? 'venta' : 'ventas'} sin color: ábrelas y márcalo para que cuenten.` : ''}</p>`
+    : `<p class="muted" style="margin:0">Aún no tienes ${que} con color. Al añadir o editar una prenda, elige su color y aquí verás cuáles vendes más y más rápido.${sinColor ? ` Puedes marcarlo también en tus ${sinColor} ventas anteriores.` : ''} Mientras, mira la «Guía».</p>`;
 }
+$('chipsTipoColor').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; grupoColor = b.dataset.g; try { localStorage.setItem('reventa-grupo-color', grupoColor); } catch {} pintarColores(); };
 $('segColores').onclick = e => { const b = e.target.closest('button'); if (!b) return; vistaColores = b.dataset.g; $('segColores').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarColores(); };
 $('chipsMarcas').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return;
   marcasSel.has(b.dataset.m) ? marcasSel.delete(b.dataset.m) : marcasSel.add(b.dataset.m);
@@ -580,10 +637,10 @@ function calcular() {
   if (ref.length) pistas.push(`Tus ventas de ${marca}${h.mt.length ? ' (' + tipo.toLowerCase() + ')' : ''}: ${ref.length}, a ${eur(Math.round(media(ref.map(p => p.vendida.precio))))} de media.`);
   const color = colorDe('cColor');
   if (color) {
-    const vc = vendidas().filter(p => p.color === color), vct = vc.filter(p => p.tipo === tipo), ci = colorInfo(color);
+    const vc = vendidas().filter(p => p.color === color), vct = vc.filter(p => p.tipo === tipo), gc = guiaColor(color, tipo);
     const base = vct.length ? vct : vc;
     pistas.push(base.length ? `En ${color.toLowerCase()}${vct.length ? ' (' + tipo.toLowerCase() + ')' : ''} has vendido ${base.length}, en ${Math.round(media(base.map(diasVenta)))} días de media.`
-      : `Color ${color.toLowerCase()}: ${ROT[ci[2]].toLowerCase()} según la guía.`);
+      : `${color} en ${(grupoDeTipo(tipo)?.g || 'esta prenda').toLowerCase()}: ${ROT[gc.rot].toLowerCase()} según la guía.`);
   }
   $('cPista').textContent = pistas.join(' ');
   // días estimados: primero tus ventas más parecidas, luego la guía
