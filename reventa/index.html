@@ -73,6 +73,19 @@ nav button{flex:1;padding:8px 0;border-radius:99px;color:var(--mute);font-size:1
 nav button.on{background:var(--card2);color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(86px + var(--bot));transform:translateX(-50%);background:var(--acc);color:#1c2a0e;padding:12px 18px;border-radius:99px;font-weight:700;z-index:60;max-width:90vw;text-align:center}
 .estado{font-size:12px;color:var(--mute);text-align:center;margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:10px 14px;border-radius:99px;background:var(--card2);font-weight:600;font-size:14px;min-height:42px}
+.chips button.on{background:var(--acc);color:#1c2a0e}
+.marca{margin-top:12px}.marca h3{margin:0 0 2px;font-size:19px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.rot{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.rot.mx{background:#b8f27a26;color:var(--gain)}.rot.al{background:#dcf7a61a;color:var(--acc)}.rot.me{background:#ffd27a22;color:var(--warn)}
+.modelo{padding:12px 0;border-top:1px solid var(--line)}
+.modelo .fila1{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.modelo .fila1 span{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--gain)}
+.modelo p{margin:4px 0 8px;font-size:14px;color:var(--mute)}
+.modelo a{display:inline-block;font-size:14px;font-weight:700;color:var(--acc);text-decoration:none;padding:8px 14px;border-radius:99px;background:var(--card2)}
+.compra{font-size:13px;color:var(--ink);margin-left:8px}
+.consejos li{margin-bottom:6px;color:var(--mute);font-size:14px}
 .codigo{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card2);border-radius:12px;padding:12px;word-break:break-all;user-select:all}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -94,6 +107,22 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <section id="vStock" class="hidden"><div class="card"><h2>En venta y por publicar</h2><div id="listaStock"></div></div></section>
   <!-- Vendidas -->
   <section id="vVendidas" class="hidden"><div class="card"><h2>Vendidas</h2><div id="listaVendidas"></div></div></section>
+  <!-- Marcas -->
+  <section id="vMarcas" class="hidden">
+    <div class="card"><h2>¿Qué se vende de cada marca?</h2>
+      <p class="muted" style="margin-top:0">Toca una o varias marcas. Verás sus productos más vendidos en segunda mano, a cuánto se venden y hasta cuánto pagar para ganar dinero. Con «Ver en Vinted» abres los anuncios de ese modelo ahora mismo.</p>
+      <div class="chips" id="chipsMarcas"></div></div>
+    <div id="infoMarcas"></div>
+    <div class="card"><h2>Reglas que funcionan</h2><ul class="consejos" style="padding-left:18px;margin:0">
+      <li>Para ganar dinero de verdad, vende al menos a <b>2,5 veces</b> lo que te costó.</li>
+      <li>Compara con anuncios <b>vendidos</b> recientes, no con los que llevan meses publicados.</li>
+      <li>Las tallas <b>M–XL</b> en ropa y <b>EU 42–44</b> en zapatillas son las que antes se venden.</li>
+      <li>Logo visible en la primera foto, luz natural y mínimo 5 fotos.</li>
+      <li>Publica 2–3 prendas al día. Las mejores horas: domingo desde las 18:00 y entre semana de 19:00 a 22:00.</li>
+      <li>Si en 7 días no se vende, rebájala un 10–15 % o vuelve a subirla.</li>
+      <li>Abrigos y chaquetas se venden mucho más de septiembre a enero: es el momento de la ropa de abrigo.</li>
+    </ul><p class="muted" style="margin-bottom:0" id="fuenteMarcas"></p></div>
+  </section>
   <!-- Ajustes -->
   <section id="vAjustes" class="hidden">
     <div class="card"><h2>Copia en la nube</h2>
@@ -106,7 +135,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
   </section>
 </main>
 <nav>
-  <button data-v="vResumen" class="on">Resumen</button><button data-v="vStock">Stock</button><button data-v="vVendidas">Vendidas</button><button data-v="vAjustes">Ajustes</button>
+  <button data-v="vResumen" class="on">Resumen</button><button data-v="vStock">Stock</button><button data-v="vVendidas">Vendidas</button><button data-v="vMarcas">Marcas</button><button data-v="vAjustes">Ajustes</button>
 </nav>
 
 <!-- Hoja: añadir / editar prenda -->
@@ -199,9 +228,9 @@ const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 let vista = 'vResumen', agrupar = 'marca';
 function pintar() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
-  ['vResumen', 'vStock', 'vVendidas', 'vAjustes'].forEach(v => $(v).classList.toggle('hidden', v !== vista));
+  ['vResumen', 'vStock', 'vVendidas', 'vMarcas', 'vAjustes'].forEach(v => $(v).classList.toggle('hidden', v !== vista));
   $('sub').textContent = `${stock().length} en stock · ${vendidas().length} vendidas`;
-  ({vResumen: pintarResumen, vStock: pintarStock, vVendidas: pintarVendidas, vAjustes: pintarAjustes})[vista]();
+  ({vResumen: pintarResumen, vStock: pintarStock, vVendidas: pintarVendidas, vMarcas: pintarMarcas, vAjustes: pintarAjustes})[vista]();
   $('marcas').innerHTML = [...new Set(datos.prendas.map(p => p.marca).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join('');
   $('origenes').innerHTML = [...new Set(['Vinted', 'Wallapop', 'Outlet', 'Rebajas', 'Mercadillo', 'Tienda segunda mano', ...datos.prendas.map(p => p.origen).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('');
 }
@@ -247,6 +276,82 @@ function pintarVendidas() {
   const l = vendidas().sort((a, b) => b.vendida.fecha.localeCompare(a.vendida.fecha));
   $('listaVendidas').innerHTML = l.length ? l.map(p => itemHtml(p)).join('') : '<div class="vacio"><div class="e">💸</div><p class="muted">Aquí aparecerán tus ventas</p></div>';
 }
+// ---------- guía de marcas (investigación de mercado, diciembre 2026) ----------
+// Precios en euros, orientativos para Vinted España. «compra» = lo máximo que conviene pagar para que salga rentable.
+const GUIA_FECHA = 'diciembre de 2026';
+const ROT = {mx: 'Rotación muy alta', al: 'Rotación alta', me: 'Rotación media'};
+const GUIA = [
+  {m: 'The North Face', rot: 'al', rango: '35–90 €', nota: 'Muy buscada por la moda «gorpcore» y en invierno. Hay poca oferta en buen estado.', modelos: [
+    {n: 'Plumas Nuptse 1996', v: '80–110 €', c: 'hasta 60 €', p: 'El más buscado, pero se compra caro: el margen es pequeño si no lo pillas barato.', q: 'north face nuptse'},
+    {n: 'Forro polar Denali', v: '35–60 €', c: 'hasta 20 €', p: 'Clásico que se vende todo el otoño e invierno.', q: 'north face denali'},
+    {n: 'Plumas y chaquetas acolchadas', v: '40–80 €', c: 'hasta 25 €', p: 'Entre las chaquetas que más rápido se venden en otoño.', q: 'north face puffer'},
+    {n: 'Cortavientos', v: '30–55 €', c: 'hasta 18 €', p: 'Se mueve sobre todo en primavera.', q: 'north face cortavientos'}]},
+  {m: 'Nike', rot: 'mx', rango: '20–45 €', nota: 'De las marcas que más se venden. Mejor si el logo se ve bien y si es vintage.', modelos: [
+    {n: 'Sudaderas (sobre todo vintage)', v: '25–45 €', c: 'hasta 14 €', p: 'Demanda alta todo el año; el logo grande vende más.', q: 'nike sudadera vintage'},
+    {n: 'Cortavientos Windrunner', v: '25–45 €', c: 'hasta 14 €', p: 'Muy buscado por el estilo años 90.', q: 'nike windrunner'},
+    {n: 'Tech Fleece', v: '35–60 €', c: 'hasta 22 €', p: 'Muy pedido por chicos de 16–25 años.', q: 'nike tech fleece'},
+    {n: 'Air Force 1', v: '30–55 €', c: 'hasta 20 €', p: 'Zapatilla con muchísima demanda; tallas EU 42–44.', q: 'nike air force 1'},
+    {n: 'Air Max', v: '30–60 €', c: 'hasta 22 €', p: 'Se buscan por modelo concreto: pon el nombre exacto en el título.', q: 'nike air max'}]},
+  {m: 'Adidas', rot: 'mx', rango: '18–40 €', nota: 'Volumen enorme. Lo de los 90 y el logo de trébol funcionan muy bien.', modelos: [
+    {n: 'Samba', v: '29–39 €', c: 'hasta 21 €', p: 'De las zapatillas que más rápido se venden ahora mismo.', q: 'adidas samba'},
+    {n: 'Chaqueta de chándal Firebird / trébol', v: '25–45 €', c: 'hasta 14 €', p: 'Lo retro y de los 90 se vende muy bien.', q: 'adidas chaqueta vintage'},
+    {n: 'Gazelle', v: '28–40 €', c: 'hasta 18 €', p: 'Alternativa a la Samba con mucha demanda.', q: 'adidas gazelle'},
+    {n: 'Sudaderas y camisetas con trébol', v: '18–35 €', c: 'hasta 10 €', p: 'Mejor en tallas M a XL.', q: 'adidas trefoil'}]},
+  {m: 'New Balance', rot: 'mx', rango: '30–60 €', nota: 'Pocos anuncios y de las que más porcentaje venden: una de las mejores para revender.', modelos: [
+    {n: '530', v: '30–45 €', c: 'hasta 24 €', p: 'Muy buscada; vende rápido en tallas EU 40–45.', q: 'new balance 530'},
+    {n: '550', v: '40–60 €', c: 'hasta 28 €', p: 'Estilo baloncesto, mucha demanda.', q: 'new balance 550'},
+    {n: '9060 / 2002R', v: '50–90 €', c: 'hasta 40 €', p: 'Más caras, pero se venden bien en buen estado.', q: 'new balance 9060'}]},
+  {m: 'Ralph Lauren', rot: 'al', rango: '22–55 €', nota: 'Clásico que nunca pasa de moda. Una de las marcas que más rápido vende (muchas en menos de 24 h).', modelos: [
+    {n: 'Polo de manga corta', v: '25–45 €', c: 'hasta 14 €', p: 'El producto estrella: mucha demanda y buen margen.', q: 'ralph lauren polo'},
+    {n: 'Camisa Oxford', v: '22–40 €', c: 'hasta 12 €', p: 'Se vende todo el año.', q: 'ralph lauren camisa oxford'},
+    {n: 'Jersey de ochos y punto', v: '30–55 €', c: 'hasta 18 €', p: 'Muy buscado en otoño e invierno.', q: 'ralph lauren jersey'},
+    {n: 'Sudadera con media cremallera', v: '22–30 €', c: 'hasta 12 €', p: 'Se vende, pero hay mucha competencia y el margen es justo.', q: 'ralph lauren media cremallera'}]},
+  {m: 'Carhartt', rot: 'al', rango: '30–70 €', nota: 'Ropa de trabajo de moda: de lo que más margen deja si lo compras bien.', modelos: [
+    {n: 'Chaqueta Detroit', v: '70–120 €', c: 'hasta 45 €', p: 'La pieza más rentable de la marca.', q: 'carhartt detroit'},
+    {n: 'Chaqueta Active con capucha', v: '50–90 €', c: 'hasta 35 €', p: 'Muy buscada en otoño.', q: 'carhartt active jacket'},
+    {n: 'Sudadera Carhartt WIP', v: '30–50 €', c: 'hasta 18 €', p: 'Entre las sudaderas que más rápido se venden ahora.', q: 'carhartt wip sudadera'},
+    {n: 'Gorro de lana', v: '12–20 €', c: 'hasta 6 €', p: 'Barato, pero se vende muy rápido y abulta poco.', q: 'carhartt gorro'}]},
+  {m: "Levi's", rot: 'al', rango: '25–55 €', nota: 'El vaquero de marca más estable: se vende todo el año, sobre todo en otoño y primavera.', modelos: [
+    {n: 'Vaquero 501', v: '25–45 €', c: 'hasta 13 €', p: 'El más buscado; pon las medidas exactas (cintura y largo).', q: 'levis 501'},
+    {n: 'Vaquero 505 / 550 vintage', v: '25–40 €', c: 'hasta 12 €', p: 'Lo vintage de los 90 tiene mucha salida.', q: 'levis 550 vintage'},
+    {n: 'Cazadora vaquera Trucker', v: '30–55 €', c: 'hasta 18 €', p: 'Muy buena en primavera y otoño.', q: 'levis chaqueta vaquera'}]},
+  {m: 'Patagonia', rot: 'al', rango: '30–80 €', nota: 'Tendencia «gorpcore» en alza; sus forros polares y chaquetas se están vendiendo muy rápido este otoño.', modelos: [
+    {n: 'Forro polar Synchilla', v: '30–50 €', c: 'hasta 15 €', p: 'Muy buscado, pero hay que comprarlo barato porque el margen es corto.', q: 'patagonia synchilla'},
+    {n: 'Retro-X / Retro Pile', v: '50–90 €', c: 'hasta 35 €', p: 'Polar de borreguito muy de moda.', q: 'patagonia retro x'},
+    {n: 'Better Sweater', v: '35–60 €', c: 'hasta 20 €', p: 'Se vende bien a gente de 20–35 años.', q: 'patagonia better sweater'}]},
+  {m: 'Lacoste', rot: 'al', rango: '20–50 €', nota: 'Lujo asequible con buen margen.', modelos: [
+    {n: 'Polo clásico', v: '25–45 €', c: 'hasta 14 €', p: 'Su producto más vendido; indica la talla europea (2–7).', q: 'lacoste polo'},
+    {n: 'Sudaderas y chaquetas', v: '25–50 €', c: 'hasta 15 €', p: 'Mejor con el cocodrilo grande o bordado.', q: 'lacoste sudadera'}]},
+  {m: 'Tommy Hilfiger', rot: 'al', rango: '18–40 €', nota: 'Público muy amplio; lo vintage con bandera grande funciona muy bien.', modelos: [
+    {n: 'Sudaderas y camisetas con logo', v: '18–35 €', c: 'hasta 10 €', p: 'El logo bordado y grande se vende antes.', q: 'tommy hilfiger vintage'},
+    {n: 'Chaquetas', v: '25–40 €', c: 'hasta 14 €', p: 'Buena salida en otoño.', q: 'tommy hilfiger chaqueta'}]},
+  {m: 'Stone Island', rot: 'al', rango: '55–150 €', nota: 'Una de las que más rápido se vende en sudaderas y chaquetas, y de las más caras. Comprueba siempre que es original antes de comprar: hay muchas falsas.', modelos: [
+    {n: 'Sudadera', v: '55–75 €', c: 'hasta 42 €', p: 'Entre las sudaderas que más rápido se venden ahora.', q: 'stone island sudadera'},
+    {n: 'Sobrecamisa y chaquetas', v: '90–180 €', c: 'hasta 70 €', p: 'Más caras y con más riesgo, pero con mucha demanda.', q: 'stone island chaqueta'}]},
+  {m: 'Champion', rot: 'al', rango: '15–35 €', nota: 'Se compra barato, así que el margen relativo es alto.', modelos: [
+    {n: 'Sudadera Reverse Weave', v: '20–35 €', c: 'hasta 10 €', p: 'La más buscada de la marca.', q: 'champion reverse weave'},
+    {n: 'Camisetas y chándales', v: '12–25 €', c: 'hasta 6 €', p: 'Volumen alto y precio bajo.', q: 'champion sudadera'}]},
+  {m: 'Zara', rot: 'me', rango: '8–30 €', nota: 'La marca que más se vende por volumen, pero a precios bajos: sirve para mover la cuenta, no para ganar mucho.', modelos: [
+    {n: 'Abrigos y chaquetas', v: '20–40 €', c: 'hasta 10 €', p: 'Lo que más dinero deja de Zara, sobre todo de octubre a enero.', q: 'zara abrigo'},
+    {n: 'Prendas nuevas con etiqueta', v: '12–25 €', c: 'hasta 6 €', p: 'Con buenas fotos se venden en 24–48 h.', q: 'zara nuevo con etiqueta'}]},
+];
+let marcasSel = new Set(['The North Face']);
+try { const g = JSON.parse(localStorage.getItem('reventa-marcas') || 'null'); if (Array.isArray(g)) marcasSel = new Set(g); } catch {}
+const vintedUrl = q => 'https://www.vinted.es/catalog?search_text=' + encodeURIComponent(q) + '&order=relevance';
+function pintarMarcas() {
+  $('chipsMarcas').innerHTML = GUIA.map(b => `<button data-m="${esc(b.m)}" class="${marcasSel.has(b.m) ? 'on' : ''}">${esc(b.m)}</button>`).join('');
+  const sel = GUIA.filter(b => marcasSel.has(b.m));
+  $('infoMarcas').innerHTML = sel.length ? sel.map(b => `<div class="card marca"><h3><span>${esc(b.m)}</span><span class="rot ${b.rot}">${ROT[b.rot]}</span></h3>
+    <div class="muted">Se suele revender a ${esc(b.rango)} · ${esc(b.nota)}</div>
+    ${b.modelos.map(x => `<div class="modelo"><div class="fila1"><b>${esc(x.n)}</b><span>${esc(x.v)}</span></div><p>${esc(x.p)}</p>
+      <a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver en Vinted ↗</a><span class="compra">Págalo ${esc(x.c)}</span></div>`).join('')}</div>`).join('')
+    : '<div class="card"><p class="muted" style="margin:0">Elige al menos una marca.</p></div>';
+  $('fuenteMarcas').textContent = `Datos de estudios de mercado de Vinted y de reventa, actualizados en ${GUIA_FECHA}. Los precios cambian: pídeme que los actualice cuando quieras.`;
+}
+$('chipsMarcas').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return;
+  marcasSel.has(b.dataset.m) ? marcasSel.delete(b.dataset.m) : marcasSel.add(b.dataset.m);
+  try { localStorage.setItem('reventa-marcas', JSON.stringify([...marcasSel])); } catch {} pintarMarcas(); };
+
 function pintarAjustes() { $('miClave').textContent = clave; }
 
 // ---------- hojas ----------
