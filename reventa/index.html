@@ -261,7 +261,9 @@ const COLORES = [
   ['Morado', '#7a4fa0', 'ba', 'Más lento; mejor solo en piezas vintage concretas.'],
   ['Multicolor', 'linear-gradient(135deg,#c23b32,#e8c547,#3f73c4)', 'me', 'Bloques de color y estampados de los 90 se venden bien en vintage.'],
 ];
-// Colores que mejor se venden según el tipo de prenda (orientativo: consejos de revendedores y tendencias de la temporada)
+// Colores que mejor se venden según el tipo de prenda (orientativo: consejos de revendedores y tendencias de la temporada).
+// La tarea diaria actualiza COLOR_TIPO y COLOR_FECHA. Formato: c = [[color de COLORES, 'mx'|'al'|'me'|'ba', consejo corto], ...] ordenados de más a menos vendido.
+const COLOR_FECHA = '2 de diciembre de 2026';
 const COLOR_TIPO = [
   {g: 'Sudaderas', tipos: ['Sudadera'], nota: 'Los neutros mandan: se combinan con todo y son lo primero que se busca.', c: [
     ['Negro', 'mx', 'El que antes se vende, sobre todo con logo grande.'], ['Gris', 'mx', 'El clásico de Nike, Champion y Carhartt.'],
@@ -511,7 +513,7 @@ function pintarColores() {
     $('infoColores').innerHTML = (gr ? `<p class="muted" style="margin:0 0 6px">${esc(gr.nota)}</p>` : '') +
       filas.map(([c, r, t], i) => `<div class="color-fila">${dot(c)}<div class="t"><b><span>${i + 1}. ${esc(c)}</span><span class="rot ${r}">${ROT[r]}</span></b><p>${esc(t)}</p></div></div>`).join('') +
       (resto.length ? `<p class="muted">El resto (${resto.map(c => c.toLowerCase()).join(', ')}) se mueve más lento en ${gr.g.toLowerCase()}: cómpralos solo muy baratos.</p>` : '') +
-      '<p class="muted" style="margin-bottom:0">Orientativo: sale de consejos de revendedores y de las tendencias de la temporada. Vinted no publica datos de ventas por color, así que lo que más manda son tus ventas.</p>';
+      `<p class="muted" style="margin-bottom:0">Orientativo: sale de consejos de revendedores y de las tendencias de la temporada; se actualiza cada mañana. Última actualización: ${COLOR_FECHA}. Vinted no publica datos de ventas por color, así que lo que más manda son tus ventas.</p>`;
     return;
   }
   const g = {};
