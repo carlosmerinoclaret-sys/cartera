@@ -121,7 +121,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
 .micgrande{width:132px;height:132px;border-radius:50%;background:var(--acc);color:#1c2a0e;font-size:54px;display:grid;place-items:center;margin:22px auto 10px;box-shadow:0 0 0 0 #dcf7a655}
 .micgrande.on{background:var(--loss);color:#2a0d0b;animation:latido 1.2s infinite}
 @keyframes latido{0%{box-shadow:0 0 0 0 #ff8a8066}70%{box-shadow:0 0 0 22px #ff8a8000}100%{box-shadow:0 0 0 0 #ff8a8000}}
-.vozestado{text-align:center;font-weight:600;min-height:24px}
+.vozestado{text-align:center;font-weight:600;min-height:24px;white-space:pre-line}
 .ejemplos{font-size:13px;color:var(--mute);background:var(--card);border-radius:16px;padding:12px 14px;margin-top:12px}
 .ejemplos i{color:var(--ink);font-style:normal}
 .dicho{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:15px}
@@ -706,15 +706,53 @@ $('bCerrarAnuncio').onclick = () => cerrar('hAnuncio');
 // ---------- apuntar hablando (voz → IA del servidor → acciones) ----------
 const TIPO_ACC = {venta: ['💸', 'Venta'], compra: ['🛒', 'Compra'], publicar: ['📢', 'Publicada en Vinted'], precio: ['🏷️', 'Nuevo precio']};
 let grabador = null, trozos = [], relojVoz = null, inicioVoz = 0, accionesVoz = [], subidoVoz = false;
+// Dictado en el propio móvil (rápido): el iPhone pasa la voz a texto mientras hablas. Si no se puede, se graba el audio.
+const Dictado = window.SpeechRecognition || window.webkitSpeechRecognition;
+let dictado = null, dictadoTexto = '', dictadoParado = false;
+const puedeDictar = () => { try { return !!Dictado && localStorage.getItem('voz-sin-dictado') !== '1'; } catch { return !!Dictado; } };
 function vozPantalla(res) { $('vozInicio').classList.toggle('hidden', res); $('vozResultado').classList.toggle('hidden', !res); }
-function abrirVoz() { vozPantalla(false); $('vozEstado').textContent = 'Pulsa para hablar'; $('bGrabar').classList.remove('on'); $('vozTexto').value = ''; $('hVoz').classList.remove('hidden'); }
+function abrirVoz() { vozPantalla(false); $('vozEstado').textContent = 'Pulsa para hablar'; $('bGrabar').classList.remove('on'); $('bGrabar').disabled = false; $('vozTexto').value = ''; $('hVoz').classList.remove('hidden'); }
 function pararMicro() { try { grabador?.stream.getTracks().forEach(t => t.stop()); } catch {} clearInterval(relojVoz); $('bGrabar').classList.remove('on'); }
-async function grabar() {
+function grabar() {
+  if (dictado) { dictadoParado = true; try { dictado.stop(); } catch {} return; }
   if (grabador && grabador.state === 'recording') { grabador.stop(); return; }
+  if (puedeDictar()) dictar(); else grabarAudio();
+}
+function dictar() {
+  let rec; try { rec = new Dictado(); } catch { return grabarAudio(); }
+  dictado = rec; dictadoTexto = ''; dictadoParado = false;
+  rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = true;
+  let finales = '';
+  rec.onresult = e => {
+    let prov = ''; finales = '';
+    for (let k = 0; k < e.results.length; k++) { const t = e.results[k][0].transcript; if (e.results[k].isFinal) finales += t + ' '; else prov += t; }
+    dictadoTexto = (finales + prov).replace(/\s+/g, ' ').trim();
+    $('vozEstado').textContent = '«' + dictadoTexto + '»';
+  };
+  rec.onerror = e => {
+    if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network', 'language-not-supported'].includes(e.error)) {
+      try { localStorage.setItem('voz-sin-dictado', '1'); } catch {}
+      dictado = null; clearInterval(relojVoz); $('bGrabar').classList.remove('on');
+      if (e.error === 'not-allowed') { $('vozEstado').textContent = 'Necesito permiso para el micrófono y el reconocimiento de voz (Ajustes del iPhone → Safari).'; return; }
+      $('vozEstado').textContent = 'Paso al modo grabación…'; setTimeout(grabarAudio, 300);
+    }
+  };
+  rec.onend = () => {
+    const habiaError = !dictado; dictado = null; clearInterval(relojVoz); $('bGrabar').classList.remove('on');
+    if (habiaError) return;
+    const t = dictadoTexto.trim();
+    if (t) enviarVoz({texto: t}, t);
+    else $('vozEstado').textContent = dictadoParado ? 'No he oído nada. Prueba otra vez, hablando cerca del móvil.' : 'Se ha cortado. Pulsa otra vez para hablar.';
+  };
+  try { rec.start(); } catch { dictado = null; return grabarAudio(); }
+  inicioVoz = Date.now(); $('bGrabar').classList.add('on'); $('vozEstado').textContent = 'Te escucho… habla y pulsa para terminar';
+  relojVoz = setInterval(() => { if (Date.now() - inicioVoz > 45000 && dictado) { dictadoParado = true; try { dictado.stop(); } catch {} } }, 500);
+}
+async function grabarAudio() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { $('vozEstado').textContent = 'Este móvil no deja grabar aquí: escríbelo abajo con el micro del teclado.'; return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch { $('vozEstado').textContent = 'Necesito permiso para usar el micrófono (Ajustes del iPhone → Safari → Micrófono).'; return; }
   const tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-  grabador = new MediaRecorder(stream, tipo ? {mimeType: tipo} : undefined); trozos = [];
+  grabador = new MediaRecorder(stream, tipo ? {mimeType: tipo, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000}); trozos = [];
   grabador.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
   grabador.onstop = async () => {
     pararMicro();
@@ -727,12 +765,15 @@ async function grabar() {
   const tic = () => { const s = Math.round((Date.now() - inicioVoz) / 1000); $('vozEstado').textContent = `Te escucho… ${s} s · pulsa para terminar`; if (s >= 45) grabador.stop(); };
   tic(); relojVoz = setInterval(tic, 500);
 }
-async function enviarVoz(cuerpo) {
-  $('vozEstado').textContent = '🧠 Entendiendo lo que has dicho…';
+async function enviarVoz(cuerpo, dicho) {
+  const t0 = Date.now(), base = (dicho ? '«' + dicho + '»\n' : '') + (cuerpo.audio ? '🎧 Pasando tu voz a texto…' : '🧠 Entendiendo lo que has dicho…');
+  const reloj = setInterval(() => { $('vozEstado').textContent = `${base} ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+  $('vozEstado').textContent = base; $('bGrabar').disabled = true;
+  const corte = new AbortController(), limite = setTimeout(() => corte.abort(), 60000);
   try {
     if (!subidoVoz) { await subir(); subidoVoz = true; }
     const contexto = {hoy: hoy(), stock: stock().map(p => ({id: p.id, color: p.color || '', talla: p.talla || '', nombre: p.modelo || '', precio: p.precio ?? null, publicada: !!p.fPub}))};
-    const r = await fetch(SERVER + '/reventa/voz', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Reventa-Key': clave}, body: JSON.stringify({...cuerpo, contexto})});
+    const r = await fetch(SERVER + '/reventa/voz', {method: 'POST', signal: corte.signal, headers: {'Content-Type': 'application/json', 'X-Reventa-Key': clave}, body: JSON.stringify({...cuerpo, contexto})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { $('vozEstado').textContent = j.error || 'No se pudo conectar con el servidor.'; return; }
     if (typeof j.texto !== 'string') { $('vozEstado').textContent = 'La voz aún no está activada en tu servidor. En cuanto se active, funcionará.'; return; }
@@ -740,7 +781,8 @@ async function enviarVoz(cuerpo) {
     accionesVoz.forEach(a => { if (a.coste == null) a.coste = costeHabitual(a.color); });
     $('vozDicho').innerHTML = `<div class="muted" style="font-size:13px">Has dicho</div>«${esc(j.texto || '')}»${j.respuesta ? `<div style="margin-top:6px;color:var(--acc)">${esc(j.respuesta)}</div>` : ''}`;
     pintarAccionesVoz(); vozPantalla(true);
-  } catch { $('vozEstado').textContent = 'Sin conexión. Inténtalo cuando tengas internet.'; }
+  } catch (e) { $('vozEstado').textContent = e.name === 'AbortError' ? 'Está tardando demasiado. Prueba otra vez o escríbelo abajo.' : 'Sin conexión. Inténtalo cuando tengas internet.'; }
+  finally { clearInterval(reloj); clearTimeout(limite); $('bGrabar').disabled = false; }
 }
 function costeHabitual(color) {
   const ult = datos.prendas.filter(p => p.coste != null && (!color || p.color === color)).sort((a, b) => (b.fCompra || '').localeCompare(a.fCompra || ''))[0];
@@ -823,7 +865,7 @@ $('bVozOk').onclick = () => {
 $('bGrabar').onclick = grabar;
 $('bVozTexto').onclick = () => { const t = $('vozTexto').value.trim(); if (!t) return toast('Escribe lo que has vendido o comprado'); enviarVoz({texto: t}); };
 $('bVozOtra').onclick = abrirVoz;
-$('bVozCerrar').onclick = () => { if (grabador && grabador.state === 'recording') { grabador.onstop = null; grabador.stop(); } pararMicro(); cerrar('hVoz'); };
+$('bVozCerrar').onclick = () => { if (dictado) { const d = dictado; dictado = null; d.onend = null; try { d.abort(); } catch {} } if (grabador && grabador.state === 'recording') { grabador.onstop = null; grabador.stop(); } pararMicro(); cerrar('hVoz'); };
 $('bMic').onclick = abrirVoz;
 
 // ---------- navegación y ajustes ----------

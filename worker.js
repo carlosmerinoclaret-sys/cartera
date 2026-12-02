@@ -62,16 +62,19 @@ export default {
         await db.prepare('CREATE TABLE IF NOT EXISTS reventa_voz (k TEXT, dia TEXT, n INTEGER, PRIMARY KEY (k, dia))').run();
         const dia = new Date().toISOString().slice(0, 10);
         const uso = await db.prepare('SELECT n FROM reventa_voz WHERE k = ? AND dia = ?').bind(k, dia).first();
-        if (uso && uso.n >= 80) return json({ error: 'Has llegado al límite de 80 mensajes de voz por hoy' }, 429);
+        if (uso && uso.n >= 150) return json({ error: 'Has llegado al límite de 150 mensajes de voz por hoy' }, 429);
         await db.prepare('INSERT INTO reventa_voz (k, dia, n) VALUES (?, ?, 1) ON CONFLICT(k, dia) DO UPDATE SET n = n + 1').bind(k, dia).run();
         const txt = await request.text();
         if (txt.length > 6_000_000) return json({ error: 'El audio es demasiado largo' }, 413);
         let b; try { b = JSON.parse(txt); } catch { return json({ error: 'Datos no válidos' }, 400); }
         let texto = String(b.texto || '').slice(0, 1500).trim();
+        const t0 = Date.now();
         if (!texto && b.audio) texto = (await vozATexto(env.AI, String(b.audio))).trim();
+        const tVoz = Date.now() - t0;
         if (!texto) return json({ error: 'No he entendido nada. Prueba otra vez, hablando cerca del móvil.' }, 422);
+        const t1 = Date.now();
         const r = await textoAAcciones(env.AI, texto, b.contexto || {});
-        return json({ texto, ...r });
+        return json({ texto, ...r, tiempos: { voz: tVoz, ia: Date.now() - t1 } });
       } catch (e) { return json({ error: 'No se pudo procesar: ' + String(e.message || e).slice(0, 160) }, 500); }
     }
 
@@ -141,13 +144,9 @@ const idOk = s => typeof s === 'string' && /^[a-z0-9]{4,16}$/.test(s);
 // ---------- voz de la app Spezial (Workers AI) ----------
 async function vozATexto(ai, b64) {
   b64 = b64.replace(/^data:[^,]*,/, '');
-  try {
-    const r = await ai.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: 'es', task: 'transcribe' });
-    if (r && r.text) return r.text;
-  } catch (e) { /* probamos el modelo antiguo */ }
-  const bin = atob(b64), bytes = new Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const r = await ai.run('@cf/openai/whisper', { audio: bytes });
+  // Solo el modelo «turbo» (el antiguo con lista de bytes es muy lento) y con tiempo máximo.
+  const limite = new Promise((_, no) => setTimeout(() => no(new Error('pasar la voz a texto tardó demasiado')), 25000));
+  const r = await Promise.race([ai.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: 'es', task: 'transcribe', vad_filter: true }), limite]);
   return (r && r.text) || '';
 }
 const VOZ_COLORES = ['Light Blue', 'Navy', 'Negro', 'Gris', 'Blanco', 'Beige / crema', 'Marrón', 'Granate', 'Verde', 'Rosa', 'Rojo', 'Amarillo', 'Morado', 'Naranja', 'Multicolor'];
@@ -187,7 +186,7 @@ Responde SOLO con un JSON: {"acciones":[...],"respuesta":"frase corta en españo
   const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tardó demasiado')), ms))]);
   for (const modelo of ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.1-8b-instruct']) {
     try {
-      const r = await conLimite(ai.run(modelo, { messages: mensajes, max_tokens: 700, temperature: 0.1 }), 15000);
+      const r = await conLimite(ai.run(modelo, { messages: mensajes, max_tokens: 500, temperature: 0.1 }), 12000);
       usado = modelo;
       crudo = typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || '';
       if (crudo && crudo.includes('{')) break;
