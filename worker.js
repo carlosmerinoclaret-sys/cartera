@@ -2,6 +2,7 @@
 // 1) /api/...  → repetidor de precios de EODHD (añade CORS y, si existe, la clave EODHD_TOKEN).
 // 2) /sync     → guarda y lee tus datos (datos.json) en tu repositorio PRIVADO de GitHub.
 // 3) /focus    → app Operación Batman: retos de hábitos con amigos (base de datos D1 enlazada como DB).
+// 4) /reventa y /reventa/voz → app Spezial (D1 + Workers AI enlazado como AI para la voz).
 // Variables (Settings → Variables and Secrets): EODHD_TOKEN, SYNC_KEY, GITHUB_TOKEN, DATA_REPO (opcional).
 export default {
   async fetch(request, env, ctx) {
@@ -45,6 +46,33 @@ export default {
         return json({ error: 'conflict' }, 409);
       }
       return json({ error: 'method' }, 405);
+    }
+
+    if (url.pathname === '/reventa/voz') {
+      // Voz de la app Spezial: audio (o texto) → acciones (venta, compra, publicar, precio). Usa Workers AI (enlace «AI»).
+      try {
+        if (request.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
+        if (!env.AI) return json({ error: 'Falta activar la IA (Workers AI) en el servidor' }, 500);
+        const db = env.DB; if (!db) return json({ error: 'Falta la base de datos' }, 500);
+        const clave = request.headers.get('X-Reventa-Key') || '';
+        if (!/^[A-Za-z0-9]{24,64}$/.test(clave)) return json({ error: 'Clave no válida' }, 401);
+        const k = await sha('reventa:' + clave);
+        const existe = await db.prepare('SELECT ts FROM reventa WHERE k = ?').bind(k).first();
+        if (!existe) return json({ error: 'Guarda algún par en la app antes de usar la voz' }, 401);
+        await db.prepare('CREATE TABLE IF NOT EXISTS reventa_voz (k TEXT, dia TEXT, n INTEGER, PRIMARY KEY (k, dia))').run();
+        const dia = new Date().toISOString().slice(0, 10);
+        const uso = await db.prepare('SELECT n FROM reventa_voz WHERE k = ? AND dia = ?').bind(k, dia).first();
+        if (uso && uso.n >= 80) return json({ error: 'Has llegado al límite de 80 mensajes de voz por hoy' }, 429);
+        await db.prepare('INSERT INTO reventa_voz (k, dia, n) VALUES (?, ?, 1) ON CONFLICT(k, dia) DO UPDATE SET n = n + 1').bind(k, dia).run();
+        const txt = await request.text();
+        if (txt.length > 6_000_000) return json({ error: 'El audio es demasiado largo' }, 413);
+        let b; try { b = JSON.parse(txt); } catch { return json({ error: 'Datos no válidos' }, 400); }
+        let texto = String(b.texto || '').slice(0, 1500).trim();
+        if (!texto && b.audio) texto = (await vozATexto(env.AI, String(b.audio))).trim();
+        if (!texto) return json({ error: 'No he entendido nada. Prueba otra vez, hablando cerca del móvil.' }, 422);
+        const r = await textoAAcciones(env.AI, texto, b.contexto || {});
+        return json({ texto, ...r });
+      } catch (e) { return json({ error: 'No se pudo procesar: ' + String(e.message || e).slice(0, 160) }, 500); }
     }
 
     if (url.pathname === '/reventa') {
@@ -110,6 +138,75 @@ const esFecha = f => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && !
 const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 const aleatorio = (n, abc) => { const a = crypto.getRandomValues(new Uint8Array(n)); return [...a].map(x => abc[x % abc.length]).join(''); };
 const idOk = s => typeof s === 'string' && /^[a-z0-9]{4,16}$/.test(s);
+// ---------- voz de la app Spezial (Workers AI) ----------
+async function vozATexto(ai, b64) {
+  b64 = b64.replace(/^data:[^,]*,/, '');
+  try {
+    const r = await ai.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: 'es', task: 'transcribe' });
+    if (r && r.text) return r.text;
+  } catch (e) { /* probamos el modelo antiguo */ }
+  const bin = atob(b64), bytes = new Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const r = await ai.run('@cf/openai/whisper', { audio: bytes });
+  return (r && r.text) || '';
+}
+const VOZ_COLORES = ['Light Blue', 'Navy', 'Negro', 'Gris', 'Blanco', 'Beige / crema', 'Marrón', 'Granate', 'Verde', 'Rosa', 'Rojo', 'Amarillo', 'Morado', 'Naranja', 'Multicolor'];
+const VOZ_TALLAS = ['28', '29', '30', '31', '32', '33', '34', '35', '35 1/2', '36', '36 2/3', '37 1/3', '38', '38 2/3', '39 1/3', '40', '40 2/3', '41 1/3', '42', '42 2/3', '43 1/3', '44', '44 2/3', '45 1/3', '46', '46 2/3', '47 1/3', '48'];
+function tallaVoz(v) {
+  if (v == null || v === '') return null;
+  const t = String(v).trim().replace(',', '.');
+  if (VOZ_TALLAS.includes(t)) return t;
+  const m = t.match(/^(\d+(?:\.\d+)?)(?:\s+(\d)\/(\d))?$/); if (!m) return null;
+  const x = parseFloat(m[1]) + (m[2] ? m[2] / m[3] : 0);
+  const val = s => { const [e, f] = s.split(' '); return parseFloat(e) + (f ? Number(f.split('/')[0]) / Number(f.split('/')[1]) : 0); };
+  let mejor = null, d = 9;
+  for (const s of VOZ_TALLAS) { const dd = Math.abs(val(s) - x); if (dd <= d + 1e-9) { d = dd; mejor = s; } }
+  return d <= 0.5 ? mejor : null;
+}
+async function textoAAcciones(ai, texto, ctx) {
+  const hoy = /^\d{4}-\d{2}-\d{2}$/.test(ctx.hoy || '') ? ctx.hoy : new Date().toISOString().slice(0, 10);
+  const stock = (Array.isArray(ctx.stock) ? ctx.stock : []).slice(0, 80).map(p => ({ id: String(p.id || '').slice(0, 20), color: p.color || '', talla: p.talla || '', nombre: String(p.nombre || '').slice(0, 40), precio: p.precio ?? null, publicada: !!p.publicada }));
+  const sistema = `Eres el asistente de una app para revender zapatillas Adidas Handball Spezial en Vinted. El usuario habla en español de España y te cuenta lo que ha hecho. Conviértelo en acciones.
+Hoy es ${hoy}. «Ayer» es el día anterior.
+Tipos de acción:
+- "venta": ha vendido un par. precio = lo que le pagaron. gastos = gastos que pagó él (envío, caja), si los dice.
+- "compra": ha comprado pares para revender. coste = lo que le costó CADA par. cantidad = número de pares iguales. Si dice varias tallas, una acción por talla.
+- "publicar": ha subido un par a Vinted. precio = precio del anuncio.
+- "precio": ha cambiado el precio de un par que ya está publicado.
+Campos de cada acción: {"tipo","color","nombre","talla","precio","coste","gastos","cantidad","fecha","id"}.
+- color: uno de ${JSON.stringify(VOZ_COLORES)}. «Azul clarito», «celeste» o «azul cielo» = "Light Blue"; «azul marino» o «azul oscuro» = "Navy"; «crema», «beige» o «arena» = "Beige / crema"; «burdeos», «granate» o «la de España» = "Granate". Si no lo dice, null.
+- nombre: el nombre del color tal como lo diga si es un colorway concreto (por ejemplo «Grey Carbon», «Earth Strata», «España»), si no null.
+- talla: una de ${JSON.stringify(VOZ_TALLAS)}. «Cuarenta y dos y dos tercios» = "42 2/3"; «cuarenta y tres y un tercio» = "43 1/3"; «treinta y cinco y medio» = "35 1/2". Si no lo dice, null.
+- precio, coste y gastos: números en euros o null. cantidad: número entero, por defecto 1. fecha: AAAA-MM-DD (por defecto hoy).
+- id: SOLO en venta, publicar o precio, el id del par del stock que coincida (mismo color y talla; si hay varios, el primero). Si no hay ninguno, null.
+Stock actual (pares sin vender): ${JSON.stringify(stock)}
+Responde SOLO con un JSON: {"acciones":[...],"respuesta":"frase corta en español que resume lo que vas a apuntar"}. Si lo que dice no tiene que ver con compras o ventas, devuelve "acciones": [] y en "respuesta" explica en una frase qué puede decir (por ejemplo: «He vendido unas Light Blue de la 42 por 75 euros»).`;
+  const mensajes = [{ role: 'system', content: sistema }, { role: 'user', content: texto }];
+  let crudo = '', ultimoError = '';
+  for (const modelo of ['@cf/zai-org/glm-4.7-flash', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct']) {
+    try {
+      const r = await ai.run(modelo, { messages: mensajes, max_tokens: 900, temperature: 0.1 });
+      crudo = typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || '';
+      if (crudo && crudo.includes('{')) break;
+    } catch (e) { ultimoError = String(e.message || e); }
+  }
+  if (!crudo) throw new Error(ultimoError || 'la IA no respondió');
+  let j; try { j = JSON.parse(crudo.slice(crudo.indexOf('{'), crudo.lastIndexOf('}') + 1)); } catch { throw new Error('la IA no devolvió datos válidos'); }
+  const n = v => { const x = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return Number.isFinite(x) && x >= 0 && x < 100000 ? Math.round(x * 100) / 100 : null; };
+  const ids = new Set(stock.map(p => p.id));
+  const acciones = (Array.isArray(j.acciones) ? j.acciones : []).slice(0, 20).map(a => ({
+    tipo: ['venta', 'compra', 'publicar', 'precio'].includes(a.tipo) ? a.tipo : null,
+    color: VOZ_COLORES.includes(a.color) ? a.color : null,
+    nombre: a.nombre ? String(a.nombre).slice(0, 40) : null,
+    talla: tallaVoz(a.talla),
+    precio: n(a.precio), coste: n(a.coste), gastos: n(a.gastos),
+    cantidad: Math.min(20, Math.max(1, parseInt(a.cantidad, 10) || 1)),
+    fecha: /^\d{4}-\d{2}-\d{2}$/.test(a.fecha || '') ? a.fecha : hoy,
+    id: ids.has(String(a.id)) ? String(a.id) : null,
+  })).filter(a => a.tipo);
+  return { acciones, respuesta: String(j.respuesta || '').slice(0, 300) };
+}
+
 async function sha(s) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');

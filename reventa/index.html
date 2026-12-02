@@ -116,11 +116,25 @@ nav button.on{background:var(--card2);color:var(--acc)}
 .barra .pista2 i.lento{background:var(--warn)}
 .barra .d{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:62px}
 .barra .d small{color:var(--mute);font-size:12px}
+
+.mas.mic{background:var(--card2);color:var(--ink);font-size:24px}
+.micgrande{width:132px;height:132px;border-radius:50%;background:var(--acc);color:#1c2a0e;font-size:54px;display:grid;place-items:center;margin:22px auto 10px;box-shadow:0 0 0 0 #dcf7a655}
+.micgrande.on{background:var(--loss);color:#2a0d0b;animation:latido 1.2s infinite}
+@keyframes latido{0%{box-shadow:0 0 0 0 #ff8a8066}70%{box-shadow:0 0 0 22px #ff8a8000}100%{box-shadow:0 0 0 0 #ff8a8000}}
+.vozestado{text-align:center;font-weight:600;min-height:24px}
+.ejemplos{font-size:13px;color:var(--mute);background:var(--card);border-radius:16px;padding:12px 14px;margin-top:12px}
+.ejemplos i{color:var(--ink);font-style:normal}
+.dicho{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:15px}
+.accion{background:var(--card);border-radius:20px;padding:14px;margin-top:12px}
+.accion .acc-top{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.accion .acc-top button{width:36px;height:36px;border-radius:50%;background:var(--card2);color:var(--mute);font-size:16px}
+.accion label{margin-top:8px}
+.nota{font-size:13px;margin:10px 0 0;color:var(--mute)}.nota.ok{color:var(--gain)}.nota.aviso{color:var(--warn)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header><div><h1>Spezial</h1><div class="sub" id="sub">Tu reventa de Spezial</div></div><div class="acciones"><button class="mas calc" id="bCalc" aria-label="¿Me compensa comprarlas?">🧮</button><button class="mas" id="bAnadir" aria-label="Añadir par">+</button></div></header>
+<header><div><h1>Spezial</h1><div class="sub" id="sub">Tu reventa de Spezial</div></div><div class="acciones"><button class="mas mic" id="bMic" aria-label="Apuntar hablando">🎙️</button><button class="mas calc" id="bCalc" aria-label="¿Me compensa comprarlas?">🧮</button><button class="mas" id="bAnadir" aria-label="Añadir par">+</button></div></header>
 <main>
   <!-- Resumen -->
   <section id="vResumen">
@@ -179,6 +193,11 @@ nav button.on{background:var(--card2);color:var(--acc)}
       <label for="otraClave">¿Vienes de otro móvil? Pega aquí tu código</label><input id="otraClave" autocomplete="off" autocapitalize="off">
       <button class="btn sec" id="bUsarClave">Recuperar mis datos</button>
       <p class="estado" id="estadoSync"></p></div>
+    <div class="card"><h2>Tu proveedor</h2>
+      <p class="muted" style="margin-top:0">Se usa al apuntar compras por voz: así no tienes que decir siempre dónde las compraste ni cuánto te costaron.</p>
+      <div class="dos"><div><label for="ajProv">Nombre</label><input id="ajProv" maxlength="30" placeholder="Mi proveedor"></div>
+        <div><label for="ajCoste">Coste habitual por par (€)</label><input id="ajCoste" inputmode="decimal" placeholder="0,00"></div></div>
+      <button class="btn sec" id="bGuardarAj">Guardar</button></div>
     <div class="card"><h2>Exportar</h2><p class="muted" style="margin-top:0">Copia tus pares en formato de tabla (CSV) para pegarlos en Excel o Google Sheets.</p><button class="btn sec" id="bCsv">Copiar CSV</button></div>
   </section>
 </main>
@@ -246,6 +265,26 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <div id="cResultado"></div>
   <div class="dos"><button type="button" class="btn sec" id="bCerrarCalc">Cerrar</button><button type="button" class="btn" id="bCalcAnadir">Compradas: añadir</button></div>
 </form></div>
+
+<!-- Hoja: apuntar hablando -->
+<div class="hoja hidden" id="hVoz"><div class="panel">
+  <h3>🎙️ Cuéntamelo</h3>
+  <p class="muted" style="margin:4px 0 0">Pulsa el micro, di lo que has vendido, comprado o publicado y vuelve a pulsar. Antes de guardar te enseño lo que he entendido.</p>
+  <div id="vozInicio">
+    <button type="button" class="micgrande" id="bGrabar" aria-label="Grabar">🎙️</button>
+    <p class="vozestado" id="vozEstado">Pulsa para hablar</p>
+    <div class="ejemplos">Por ejemplo:<br><i>«Hoy he vendido las Light Blue de la 42 por 75 euros»</i><br><i>«He comprado tres Navy, de la 42, la 43 y la 44, a 40 euros cada una»</i><br><i>«He subido a Vinted las negras de la 41 a 70»</i><br><i>«Ayer vendí las grises de la 44 por 80 y pagué 4 de envío»</i></div>
+    <label for="vozTexto">O escríbelo (también puedes usar el micro del teclado)</label>
+    <textarea id="vozTexto" rows="2" placeholder="He vendido las Navy de la 43 por 70"></textarea>
+    <button type="button" class="btn sec" id="bVozTexto">Enviar</button>
+  </div>
+  <div id="vozResultado" class="hidden">
+    <div class="dicho" id="vozDicho"></div>
+    <div id="vozAcciones"></div>
+    <div class="dos"><button type="button" class="btn sec" id="bVozOtra">Repetir</button><button type="button" class="btn" id="bVozOk">Guardar</button></div>
+  </div>
+  <button type="button" class="btn sec" id="bVozCerrar">Cerrar</button>
+</div></div>
 
 <datalist id="origenes"></datalist>
 <div class="toast hidden" id="toast"></div>
@@ -363,9 +402,9 @@ const NOMBRE_GRUPO = {tipo: 'Modelo', color: 'Color', talla: 'Talla', origen: 'O
 function pintar() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
   ['vResumen', 'vStock', 'vVendidas', 'vMarcas', 'vAjustes'].forEach(v => $(v).classList.toggle('hidden', v !== vista));
-  $('sub').textContent = `${stock().length} ${stock().length === 1 ? 'par' : 'pares'} en stock · ${vendidas().length} vendidos`;
+  $('sub').textContent = `${stock().length} en stock · ${vendidas().length} vendidos`;
   ({vResumen: pintarResumen, vStock: pintarStock, vVendidas: pintarVendidas, vMarcas: pintarMarcas, vAjustes: pintarAjustes})[vista]();
-  $('origenes').innerHTML = [...new Set(['adidas.es / outlet', 'Futbol Emotion', 'El Corte Inglés', 'JD / Foot Locker', 'Rebajas', 'Vinted', 'Wallapop', 'Tienda física', ...datos.prendas.map(p => p.origen).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('');
+  $('origenes').innerHTML = [...new Set([...(datos.ajustes?.proveedor ? [datos.ajustes.proveedor] : []), 'adidas.es / outlet', 'Futbol Emotion', 'El Corte Inglés', 'JD / Foot Locker', 'Rebajas', 'Vinted', 'Wallapop', 'Tienda física', ...datos.prendas.map(p => p.origen).filter(Boolean)])].map(m => `<option value="${esc(m)}">`).join('');
 }
 const claveGrupo = (p, g) => (g === 'talla' ? p.talla : p[g]) || 'Sin indicar';
 function pintarResumen() {
@@ -498,7 +537,8 @@ function pintarTallas() {
 }
 $('segTallas').onclick = e => { const b = e.target.closest('button'); if (!b) return; vistaTallas = b.dataset.g; $('segTallas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarTallas(); };
 
-function pintarAjustes() { $('miClave').textContent = clave; }
+function pintarAjustes() { $('miClave').textContent = clave; const a = datos.ajustes || {}; $('ajProv').value = a.proveedor || ''; $('ajCoste').value = a.coste != null ? String(a.coste).replace('.', ',') : ''; }
+$('bGuardarAj').onclick = () => { datos.ajustes = {...(datos.ajustes || {}), proveedor: $('ajProv').value.trim(), coste: num($('ajCoste').value)}; guardar(); toast('Proveedor guardado'); };
 
 // ---------- hojas ----------
 $('fTipo').innerHTML = TIPOS.map(([t, e]) => `<option value="${esc(t)}">${e} ${esc(t)}</option>`).join('');
@@ -662,6 +702,128 @@ async function copiar(id, msg) { try { await navigator.clipboard.writeText($(id)
 $('bCopTitulo').onclick = () => copiar('aTitulo', 'Título copiado');
 $('bCopDesc').onclick = () => copiar('aDesc', 'Descripción copiada');
 $('bCerrarAnuncio').onclick = () => cerrar('hAnuncio');
+
+// ---------- apuntar hablando (voz → IA del servidor → acciones) ----------
+const TIPO_ACC = {venta: ['💸', 'Venta'], compra: ['🛒', 'Compra'], publicar: ['📢', 'Publicada en Vinted'], precio: ['🏷️', 'Nuevo precio']};
+let grabador = null, trozos = [], relojVoz = null, inicioVoz = 0, accionesVoz = [], subidoVoz = false;
+function vozPantalla(res) { $('vozInicio').classList.toggle('hidden', res); $('vozResultado').classList.toggle('hidden', !res); }
+function abrirVoz() { vozPantalla(false); $('vozEstado').textContent = 'Pulsa para hablar'; $('bGrabar').classList.remove('on'); $('vozTexto').value = ''; $('hVoz').classList.remove('hidden'); }
+function pararMicro() { try { grabador?.stream.getTracks().forEach(t => t.stop()); } catch {} clearInterval(relojVoz); $('bGrabar').classList.remove('on'); }
+async function grabar() {
+  if (grabador && grabador.state === 'recording') { grabador.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { $('vozEstado').textContent = 'Este móvil no deja grabar aquí: escríbelo abajo con el micro del teclado.'; return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch { $('vozEstado').textContent = 'Necesito permiso para usar el micrófono (Ajustes del iPhone → Safari → Micrófono).'; return; }
+  const tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  grabador = new MediaRecorder(stream, tipo ? {mimeType: tipo} : undefined); trozos = [];
+  grabador.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
+  grabador.onstop = async () => {
+    pararMicro();
+    const blob = new Blob(trozos, {type: grabador.mimeType || tipo || 'audio/mp4'});
+    if (blob.size < 1500) { $('vozEstado').textContent = 'No he oído nada. Prueba otra vez.'; return; }
+    const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1] || ''); f.readAsDataURL(blob); });
+    enviarVoz({audio: b64});
+  };
+  grabador.start(); inicioVoz = Date.now(); $('bGrabar').classList.add('on');
+  const tic = () => { const s = Math.round((Date.now() - inicioVoz) / 1000); $('vozEstado').textContent = `Te escucho… ${s} s · pulsa para terminar`; if (s >= 45) grabador.stop(); };
+  tic(); relojVoz = setInterval(tic, 500);
+}
+async function enviarVoz(cuerpo) {
+  $('vozEstado').textContent = '🧠 Entendiendo lo que has dicho…';
+  try {
+    if (!subidoVoz) { await subir(); subidoVoz = true; }
+    const contexto = {hoy: hoy(), stock: stock().map(p => ({id: p.id, color: p.color || '', talla: p.talla || '', nombre: p.modelo || '', precio: p.precio ?? null, publicada: !!p.fPub}))};
+    const r = await fetch(SERVER + '/reventa/voz', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Reventa-Key': clave}, body: JSON.stringify({...cuerpo, contexto})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $('vozEstado').textContent = j.error || 'No se pudo conectar con el servidor.'; return; }
+    accionesVoz = (j.acciones || []).map(a => ({...a, coste: a.coste ?? null}));
+    accionesVoz.forEach(a => { if (a.coste == null) a.coste = costeHabitual(a.color); });
+    $('vozDicho').innerHTML = `<div class="muted" style="font-size:13px">Has dicho</div>«${esc(j.texto || '')}»${j.respuesta ? `<div style="margin-top:6px;color:var(--acc)">${esc(j.respuesta)}</div>` : ''}`;
+    pintarAccionesVoz(); vozPantalla(true);
+  } catch { $('vozEstado').textContent = 'Sin conexión. Inténtalo cuando tengas internet.'; }
+}
+function costeHabitual(color) {
+  const ult = datos.prendas.filter(p => p.coste != null && (!color || p.color === color)).sort((a, b) => (b.fCompra || '').localeCompare(a.fCompra || ''))[0];
+  return datos.ajustes?.coste ?? ult?.coste ?? null;
+}
+// Empareja cada acción con un par del stock (sin usar el mismo par dos veces)
+function emparejar() {
+  const usados = new Set();
+  return accionesVoz.map(a => {
+    if (a.tipo === 'compra') return null;
+    let p = a.id && stock().find(x => x.id === a.id && x.color === (a.color || x.color) && x.talla === (a.talla || x.talla) && !usados.has(x.id));
+    if (!p) p = stock().filter(x => !usados.has(x.id) && (!a.color || x.color === a.color) && (!a.talla || x.talla === a.talla) && (a.color || a.talla))
+      .sort((x, y) => (x.fCompra || '').localeCompare(y.fCompra || ''))[0];
+    if (p) usados.add(p.id);
+    return p || null;
+  });
+}
+const opcionesColor = sel => '<option value="">—</option>' + COLORES.map(([c]) => `<option${c === sel ? ' selected' : ''}>${esc(c)}</option>`).join('');
+const opcionesTalla = sel => '<option value="">—</option>' + TALLAS.map(t => `<option${t === sel ? ' selected' : ''}>${t}</option>`).join('');
+const campoNum = (i, k, etiqueta, v) => `<div><label>${etiqueta}</label><input inputmode="decimal" data-i="${i}" data-k="${k}" value="${v != null ? String(v).replace('.', ',') : ''}" placeholder="0,00"></div>`;
+function pintarAccionesVoz() {
+  if (!accionesVoz.length) { $('vozAcciones').innerHTML = '<p class="nota aviso">No he encontrado ninguna venta, compra ni publicación. Pulsa «Repetir» y prueba con algo como: «He vendido las Navy de la 43 por 70».</p>'; $('bVozOk').disabled = true; return; }
+  $('bVozOk').disabled = false;
+  const pares = emparejar();
+  $('vozAcciones').innerHTML = accionesVoz.map((a, i) => {
+    const [ic, nom] = TIPO_ACC[a.tipo], p = pares[i];
+    let campos = '', nota = '';
+    if (a.tipo === 'venta') {
+      campos = `<div class="dos">${campoNum(i, 'precio', 'Vendidas por (€)', a.precio)}${campoNum(i, 'gastos', 'Gastos (€)', a.gastos)}</div>` + (p ? '' : `<div class="dos">${campoNum(i, 'coste', 'Te costaron (€)', a.coste)}<div></div></div>`);
+      nota = p ? `<p class="nota ok">✓ Se marcará como vendido tu par ${esc(nombrePar(p))} (comprado ${corta(p.fCompra)}).</p>` : '<p class="nota aviso">No tienes este par en el stock: lo añadiré directamente como vendido.</p>';
+    } else if (a.tipo === 'compra') {
+      campos = `<div class="dos">${campoNum(i, 'coste', 'Coste por par (€)', a.coste)}<div><label>Cuántos pares</label><input inputmode="numeric" data-i="${i}" data-k="cantidad" value="${a.cantidad || 1}"></div></div>`;
+      nota = `<p class="nota ok">Se añadirá${a.cantidad > 1 ? 'n ' + a.cantidad + ' pares' : ' 1 par'} al stock${datos.ajustes?.proveedor ? ' (origen: ' + esc(datos.ajustes.proveedor) + ')' : ''}.</p>`;
+    } else {
+      campos = `<div class="dos">${campoNum(i, 'precio', 'Precio en Vinted (€)', a.precio ?? p?.precio)}<div></div></div>`;
+      nota = p ? `<p class="nota ok">✓ Tu par ${esc(nombrePar(p))}.</p>` : `<p class="nota aviso">No tienes este par en el stock${a.tipo === 'publicar' ? ': lo añadiré al stock como publicado.' : ', así que no se cambiará nada.'}</p>`;
+      if (!p && a.tipo === 'publicar') campos += `<div class="dos">${campoNum(i, 'coste', 'Te costaron (€)', a.coste)}<div></div></div>`;
+    }
+    return `<div class="accion"><div class="acc-top"><b>${ic} ${nom}</b><button type="button" data-quitar="${i}" aria-label="Quitar">✕</button></div>
+      <div class="dos"><div><label>Color</label><select data-i="${i}" data-k="color">${opcionesColor(a.color)}</select></div><div><label>Talla</label><select data-i="${i}" data-k="talla">${opcionesTalla(a.talla)}</select></div></div>
+      ${campos}<div class="dos"><div><label>Fecha</label><input type="date" data-i="${i}" data-k="fecha" value="${esc(a.fecha || hoy())}"></div><div></div></div>${nota}</div>`;
+  }).join('');
+}
+$('vozAcciones').oninput = e => { const el = e.target.closest('[data-k]'); if (!el) return; const a = accionesVoz[+el.dataset.i], k = el.dataset.k;
+  a[k] = ['precio', 'gastos', 'coste'].includes(k) ? num(el.value) : k === 'cantidad' ? Math.min(20, Math.max(1, parseInt(el.value, 10) || 1)) : el.value || null;
+  if (['color', 'talla'].includes(k)) { a.id = null; pintarAccionesVoz(); } };
+$('vozAcciones').onclick = e => { const b = e.target.closest('[data-quitar]'); if (!b) return; accionesVoz.splice(+b.dataset.quitar, 1); pintarAccionesVoz(); };
+function nuevoPar(a, extra) {
+  return {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), marca: 'Adidas Spezial', tipo: 'Handball Spezial', modelo: a.nombre || '', color: a.color || '', talla: a.talla || '',
+    estado: 'Nuevas con caja', codigo: '', origen: datos.ajustes?.proveedor || '', coste: a.coste ?? 0, fCompra: a.fecha || hoy(), fPub: null, precio: null, ...extra};
+}
+$('bVozOk').onclick = () => {
+  const pares = emparejar();
+  for (const [i, a] of accionesVoz.entries()) {
+    if (a.tipo === 'venta' && a.precio == null) return toast('Falta el precio de la venta');
+    if ((a.tipo === 'compra' || (!pares[i] && ['venta', 'publicar'].includes(a.tipo))) && a.coste == null) return toast('Falta lo que te costaron');
+  }
+  const cuenta = {venta: 0, compra: 0, publicar: 0, precio: 0};
+  accionesVoz.forEach((a, i) => {
+    const p = pares[i];
+    if (a.tipo === 'venta') {
+      const vend = {precio: a.precio, fecha: a.fecha || hoy(), gastos: a.gastos || 0};
+      if (p) { p.vendida = vend; if (!p.fPub) p.fPub = p.fCompra; }
+      else datos.prendas.push(nuevoPar(a, {fCompra: a.fecha || hoy(), fPub: a.fecha || hoy(), vendida: vend}));
+      cuenta.venta++;
+    } else if (a.tipo === 'compra') {
+      for (let n = 0; n < (a.cantidad || 1); n++) datos.prendas.push(nuevoPar(a, {}));
+      cuenta.compra += a.cantidad || 1;
+    } else if (a.tipo === 'publicar') {
+      if (p) { p.fPub = a.fecha || hoy(); if (a.precio != null) p.precio = a.precio; }
+      else datos.prendas.push(nuevoPar(a, {fPub: a.fecha || hoy(), precio: a.precio}));
+      cuenta.publicar++;
+    } else if (a.tipo === 'precio' && p && a.precio != null) { p.precio = a.precio; cuenta.precio++; }
+  });
+  guardar(); cerrar('hVoz');
+  const partes = [cuenta.venta && `${cuenta.venta} ${cuenta.venta === 1 ? 'venta' : 'ventas'}`, cuenta.compra && `${cuenta.compra} ${cuenta.compra === 1 ? 'par comprado' : 'pares comprados'}`,
+    cuenta.publicar && `${cuenta.publicar} ${cuenta.publicar === 1 ? 'publicado' : 'publicados'}`, cuenta.precio && `${cuenta.precio} ${cuenta.precio === 1 ? 'precio' : 'precios'}`].filter(Boolean);
+  toast(partes.length ? '✅ Apuntado: ' + partes.join(', ') : 'No había nada que guardar');
+};
+$('bGrabar').onclick = grabar;
+$('bVozTexto').onclick = () => { const t = $('vozTexto').value.trim(); if (!t) return toast('Escribe lo que has vendido o comprado'); enviarVoz({texto: t}); };
+$('bVozOtra').onclick = abrirVoz;
+$('bVozCerrar').onclick = () => { if (grabador && grabador.state === 'recording') { grabador.onstop = null; grabador.stop(); } pararMicro(); cerrar('hVoz'); };
+$('bMic').onclick = abrirVoz;
 
 // ---------- navegación y ajustes ----------
 $('bAnadir').onclick = () => abrirPrenda(null);
