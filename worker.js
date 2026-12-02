@@ -8,7 +8,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
       'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Focus-Id, X-Focus-Token',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Key, X-Focus-Id, X-Focus-Token, X-Reventa-Key',
       'Access-Control-Max-Age': '86400',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -45,6 +45,31 @@ export default {
         return json({ error: 'conflict' }, 409);
       }
       return json({ error: 'method' }, 405);
+    }
+
+    if (url.pathname === '/reventa') {
+      // App de reventa: un documento por clave personal (se guarda el hash de la clave, no la clave).
+      try {
+        const db = env.DB; if (!db) return json({ error: 'Falta la base de datos' }, 500);
+        await db.prepare('CREATE TABLE IF NOT EXISTS reventa (k TEXT PRIMARY KEY, data TEXT NOT NULL, ts INTEGER)').run();
+        const clave = request.headers.get('X-Reventa-Key') || '';
+        if (!/^[A-Za-z0-9]{24,64}$/.test(clave)) return json({ error: 'Clave no válida' }, 401);
+        const k = await sha('reventa:' + clave);
+        if (request.method === 'GET') {
+          const f = await db.prepare('SELECT data, ts FROM reventa WHERE k = ?').bind(k).first();
+          return json(f ? { data: JSON.parse(f.data), ts: f.ts } : { data: null });
+        }
+        if (request.method === 'PUT') {
+          const txt = await request.text();
+          if (txt.length > 1_500_000) return json({ error: 'Demasiados datos' }, 413);
+          let d; try { d = JSON.parse(txt); } catch { return json({ error: 'Datos no válidos' }, 400); }
+          if (!d || typeof d !== 'object' || !Array.isArray(d.prendas)) return json({ error: 'Datos no válidos' }, 400);
+          const ts = Date.now();
+          await db.prepare('INSERT OR REPLACE INTO reventa (k, data, ts) VALUES (?, ?, ?)').bind(k, JSON.stringify(d), ts).run();
+          return json({ ok: true, ts });
+        }
+        return json({ error: 'Método no permitido' }, 405);
+      } catch (e) { return json({ error: 'Error del servidor' }, 500); }
     }
 
     if (url.pathname === '/focus' || url.pathname.startsWith('/focus/')) {
