@@ -735,6 +735,7 @@ async function enviarVoz(cuerpo) {
     const r = await fetch(SERVER + '/reventa/voz', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Reventa-Key': clave}, body: JSON.stringify({...cuerpo, contexto})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { $('vozEstado').textContent = j.error || 'No se pudo conectar con el servidor.'; return; }
+    if (typeof j.texto !== 'string') { $('vozEstado').textContent = 'La voz aún no está activada en tu servidor. En cuanto se active, funcionará.'; return; }
     accionesVoz = (j.acciones || []).map(a => ({...a, coste: a.coste ?? null}));
     accionesVoz.forEach(a => { if (a.coste == null) a.coste = costeHabitual(a.color); });
     $('vozDicho').innerHTML = `<div class="muted" style="font-size:13px">Has dicho</div>«${esc(j.texto || '')}»${j.respuesta ? `<div style="margin-top:6px;color:var(--acc)">${esc(j.respuesta)}</div>` : ''}`;
