@@ -153,7 +153,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
     <div class="card"><h2>¿Qué tallas se venden más?</h2>
       <div class="seg" id="segTallas"><button data-g="guia" class="on">Guía</button><button data-g="mios">Mis ventas</button></div>
       <div id="infoTallas"></div></div>
-    <div class="card"><h2>¿Son originales? Compruébalo antes de pagar</h2><ul class="consejos" style="padding-left:18px;margin:0">
+    <div class="card"><h2>¿Son originales? Compruébalo antes de pagar</h2><ul class="consejos" id="originales" style="padding-left:18px;margin:0">
       <li><b>Etiqueta interior</b>: el código de artículo (tipo IE5897) tiene que coincidir con el de la caja y corresponder a ese color en la web de adidas. Letras nítidas y sin faltas.</li>
       <li><b>Ante</b> suave y de color uniforme; <b>costuras</b> rectas, sin hilos sueltos ni pegamento.</li>
       <li><b>Detalles Spezial</b>: trébol Spezial en la lengüeta y la palabra SPEZIAL en dorado en el lateral, bien impresa.</li>
@@ -161,7 +161,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
       <li><b>Precio</b>: unas Spezial nuevas a 20–30 € en Hacoo, AliExpress o similares son casi siempre réplicas. Venderlas en Vinted es ilegal y te pueden cerrar la cuenta.</li>
       <li>Para comprar originales baratas: rebajas y outlet de adidas, Futbol Emotion, El Corte Inglés, Black Friday en JD o Footpatrol, y Vinted o Wallapop cuando alguien las pone por debajo de su precio.</li>
     </ul></div>
-    <div class="card"><h2>Reglas que funcionan</h2><ul class="consejos" style="padding-left:18px;margin:0">
+    <div class="card"><h2>Reglas que funcionan</h2><!-- La tarea diaria puede actualizar esta lista (id="reglas") --><ul class="consejos" id="reglas" style="padding-left:18px;margin:0">
       <li>Gana al menos <b>15–20 € por par</b> después de gastos; si no, no compensa el tiempo.</li>
       <li>Compara con anuncios <b>vendidos</b> recientes del mismo color y talla, no con los que llevan meses publicados.</li>
       <li>Primera foto: el lateral con las tres rayas y el SPEZIAL dorado. Añade la etiqueta interior, la suela y la caja.</li>
@@ -288,7 +288,8 @@ const COLOR_TIPO = [
     ['Rosa', 'me', 'Vende rápido en tallas de mujer; en tallas de chico tarda.'], ['Blanco', 'me', 'Solo si están impecables.'],
     ['Rojo', 'me', 'Scarlet y rojos: más de nicho.'], ['Amarillo', 'ba', 'Solar Yellow y combinaciones con negro: lentas.']]},
 ];
-// Tallas: tramos orientativos. La tarea diaria puede actualizar TALLA_GUIA.
+// Tallas: tramos orientativos. La tarea diaria actualiza TALLA_GUIA y TALLA_FECHA.
+const TALLA_FECHA = '2 de diciembre de 2026';
 const TALLA_GUIA = [
   {de: 0, a: 35, n: 'Niños (28–35)', rot: 'al', t: 'Precio bajo; se venden bien en primavera y en lotes.'},
   {de: 35.5, a: 38.7, n: '35½–38⅔', rot: 'al', t: 'Tallas de mujer: mucha demanda, sobre todo en rosa, pastel y Light Blue.'},
@@ -489,7 +490,7 @@ let vistaTallas = 'guia';
 function pintarTallas() {
   if (vistaTallas === 'guia') {
     $('infoTallas').innerHTML = TALLA_GUIA.map(x => `<div class="color-fila"><div class="t"><b><span>${esc(x.n)}</span><span class="rot ${x.rot}">${ROT[x.rot]}</span></b><p>${esc(x.t)}</p></div></div>`).join('') +
-      '<p class="muted" style="margin-bottom:0">Las Spezial tallan algo grandes: mucha gente coge media talla menos. Orientativo; se actualiza cada mañana.</p>';
+      `<p class="muted" style="margin-bottom:0">Las Spezial tallan algo grandes: mucha gente coge media talla menos. Orientativo; se actualiza cada mañana. Última actualización: ${TALLA_FECHA}.</p>`;
     return;
   }
   const t = tablaVentas(() => true, 'talla', 'Talla', false);
