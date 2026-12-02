@@ -23,7 +23,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.45 -apple-system,"SF Pro Rounded",ui-rounded,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(110px + var(--bot));overflow-x:clip}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
 .hidden{display:none!important}
 header{padding:calc(var(--top) + 18px) 20px 4px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 header h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
@@ -61,8 +61,9 @@ td:first-child{text-align:left;white-space:normal;font-weight:600}
 .btn.sec{background:var(--card2);color:var(--ink)}.btn.peligro{background:transparent;color:var(--loss);box-shadow:inset 0 0 0 1px #ff8a8055}
 .btn:disabled{opacity:.5}
 label{display:block;font-size:13px;color:var(--mute);margin:12px 0 6px}
-input,select{width:100%;padding:13px 14px;border-radius:14px;border:1px solid transparent;background:var(--card2);font-size:16px;outline:none}
-input:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:52px;line-height:1.4}
+input,select,textarea{width:100%;padding:13px 14px;border-radius:14px;border:1px solid transparent;background:var(--card2);font-size:16px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
 .dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .hoja{position:fixed;inset:0;z-index:40;background:#000b;display:flex;align-items:flex-end;justify-content:center}
 .hoja .panel{background:#141714;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + var(--bot))}
@@ -175,6 +176,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
     <div><label for="fFPub">Publicada en Vinted</label><input id="fFPub" type="date"></div></div>
   <label for="fPrecio">Precio en Vinted (€)</label><input id="fPrecio" inputmode="decimal" placeholder="0,00">
   <div class="resumen"><span>Beneficio si se vende a ese precio</span><span id="fBen">—</span></div>
+  <button type="button" class="btn sec" id="bAnuncio">📝 Crear anuncio para Vinted</button>
   <div class="dos"><button type="button" class="btn sec" id="bCancelar">Cancelar</button><button type="submit" class="btn">Guardar</button></div>
   <div id="accionesEditar" class="hidden"><button type="button" class="btn" id="bVender">💸 Marcar como vendida</button><button type="button" class="btn sec hidden" id="bNoVendida">Deshacer venta</button><button type="button" class="btn peligro" id="bBorrar">Borrar prenda</button></div>
 </form></div>
@@ -187,6 +189,21 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <label for="vGastos">Otros gastos (envío que pagas tú, bolsa…) (€)</label><input id="vGastos" inputmode="decimal" placeholder="0,00">
   <div class="resumen"><span>Beneficio</span><span id="vBen">—</span></div>
   <div class="dos"><button type="button" class="btn sec" id="bCancelarV">Cancelar</button><button type="submit" class="btn">Guardar venta</button></div>
+</form></div>
+
+<!-- Hoja: anuncio para Vinted -->
+<div class="hoja hidden" id="hAnuncio"><form class="panel" id="fAnuncio" autocomplete="off">
+  <h3>📝 Anuncio para Vinted</h3>
+  <p class="muted" style="margin:4px 0 0" id="aNombre"></p>
+  <div class="dos"><div><label for="aColor">Color</label><input id="aColor" maxlength="30" placeholder="Gris, azul marino…"></div>
+    <div><label for="aMedidas">Medidas</label><input id="aMedidas" maxlength="60" placeholder="Axila 56 cm, largo 70"></div></div>
+  <label for="aDetalles">Detalles o defectos (opcional)</label><input id="aDetalles" maxlength="120" placeholder="Logo bordado, pequeña mancha en la manga…">
+  <label for="aTitulo">Título</label><textarea id="aTitulo" rows="2" maxlength="100"></textarea>
+  <button type="button" class="btn sec" id="bCopTitulo">Copiar título</button>
+  <label for="aDesc">Descripción</label><textarea id="aDesc" rows="11"></textarea>
+  <button type="button" class="btn sec" id="bCopDesc">Copiar descripción</button>
+  <p class="pista">Puedes retocar el texto antes de copiarlo. Primera foto con el logo bien visible y luz natural.</p>
+  <button type="button" class="btn" id="bCerrarAnuncio">Listo</button>
 </form></div>
 
 <!-- Hoja: ¿me compensa comprarla? -->
@@ -543,6 +560,53 @@ $('bCalcAnadir').onclick = () => {
   $('fMarca').value = marca; $('fTipo').value = tipo; $('fModelo').value = x ? x.n : '';
   $('fCoste').value = String(coste).replace('.', ','); $('fPrecio').value = venta != null ? String(venta).replace('.', ',') : ''; calcBen();
 };
+
+// ---------- anuncio para Vinted ----------
+const sinTildes = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const hashtag = s => '#' + sinTildes(s).toLowerCase().replace(/[^a-z0-9ñ]/g, '');
+const ESTADO_CORTO = {'Nuevo con etiquetas': 'nuevo con etiqueta', 'Nuevo sin etiquetas': 'nuevo sin etiqueta', 'Muy bueno': 'muy buen estado', 'Bueno': 'buen estado', 'Satisfactorio': ''};
+function prendaForm() {
+  return {marca: $('fMarca').value.trim(), tipo: $('fTipo').value, modelo: $('fModelo').value.trim(), talla: $('fTalla').value.trim(), estado: $('fEstado').value};
+}
+function generarAnuncio() {
+  const p = prendaForm(), color = $('aColor').value.trim(), medidas = $('aMedidas').value.trim(), det = $('aDetalles').value.trim();
+  const modelo = p.modelo && !igual(p.modelo, p.tipo) ? p.modelo : '';
+  const titulo = [p.marca, modelo || p.tipo, color.toLowerCase(), p.talla ? 'talla ' + p.talla.toUpperCase() : '', ESTADO_CORTO[p.estado] || '']
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  $('aTitulo').value = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  // palabras clave: de la guía (modelo que más se parezca) + lo que has puesto
+  const b = GUIA.find(x => igual(x.m, p.marca));
+  let claves = [];
+  if (b) {
+    const pal = new Set(sinTildes(modelo + ' ' + p.tipo).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2));
+    const mejor = b.modelos.map(x => ({x, n: sinTildes(x.n + ' ' + x.q).toLowerCase().split(/[^a-z0-9]+/).filter(w => pal.has(w)).length})).sort((a, c) => c.n - a.n)[0];
+    if (mejor && mejor.n) claves = mejor.x.q.split(/\s+/);
+  }
+  const tags = [...new Set([p.marca.replace(/\s+/g, ''), p.tipo, ...claves.filter(w => !sinTildes(p.marca).toLowerCase().includes(sinTildes(w).toLowerCase())), ...(/vintage|90s|retro/i.test(modelo) ? ['vintage', 'ropavintage'] : []),
+    color.split(/[\s,]+/)[0], 'original', 'streetwear'].filter(Boolean).map(hashtag))].filter(t => t.length > 2).slice(0, 10);
+  const est = p.estado + (det ? ' · ' + det : p.estado.startsWith('Nuevo') ? '' : ', sin defectos');
+  $('aDesc').value = [
+    `${modelo ? p.marca + ' ' + modelo : p.tipo + ' ' + p.marca} 100 % original ✅`, '',
+    p.talla ? `📏 Talla: ${p.talla.toUpperCase()}` : null,
+    medidas ? `📐 Medidas (en plano): ${medidas}` : null,
+    color ? `🎨 Color: ${color}` : null,
+    `✨ Estado: ${est}`, '',
+    '📦 Envío en 24–48 h, bien empaquetado.',
+    '💬 Acepto ofertas razonables. Si te llevas varias prendas, te hago precio por el lote.',
+    '❓ Pregúntame lo que necesites, contesto rápido.', '',
+    tags.join(' ')].filter(l => l !== null).join('\n');
+}
+$('bAnuncio').onclick = () => {
+  const p = prendaForm(); if (!p.marca) return toast('Pon primero la marca');
+  $('aNombre').textContent = [p.marca, p.modelo || p.tipo, p.talla].filter(Boolean).join(' · ');
+  generarAnuncio(); $('hAnuncio').classList.remove('hidden');
+};
+['aColor', 'aMedidas', 'aDetalles'].forEach(id => $(id).oninput = generarAnuncio);
+$('fAnuncio').onsubmit = e => e.preventDefault();
+async function copiar(id, msg) { try { await navigator.clipboard.writeText($(id).value); toast(msg); } catch { $(id).select(); toast('Mantén pulsado para copiar'); } }
+$('bCopTitulo').onclick = () => copiar('aTitulo', 'Título copiado');
+$('bCopDesc').onclick = () => copiar('aDesc', 'Descripción copiada');
+$('bCerrarAnuncio').onclick = () => cerrar('hAnuncio');
 
 // ---------- navegación y ajustes ----------
 $('bAnadir').onclick = () => abrirPrenda(null);
