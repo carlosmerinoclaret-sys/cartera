@@ -87,11 +87,30 @@ nav button.on{background:var(--card2);color:var(--acc)}
 .compra{font-size:13px;color:var(--ink);margin-left:8px}
 .consejos li{margin-bottom:6px;color:var(--mute);font-size:14px}
 .codigo{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card2);border-radius:12px;padding:12px;word-break:break-all;user-select:all}
+.acciones{display:flex;gap:10px;flex:none}
+.mas.calc{background:var(--card2);color:var(--ink);font-size:24px}
+.veredicto{border-radius:22px;padding:16px;margin-top:16px}
+.veredicto.si{background:#b8f27a1f;color:var(--gain)}.veredicto.justo{background:#ffd27a1f;color:var(--warn)}.veredicto.no{background:#ff8a801f;color:var(--loss)}
+.veredicto .v1{font-size:22px;font-weight:700;line-height:1.2}
+.veredicto .v2{font-size:14px;color:var(--ink);margin-top:6px;opacity:.9}
+.cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.cifras div{background:var(--card);border-radius:16px;padding:10px;text-align:center}
+.cifras b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cifras span{font-size:12px;color:var(--mute)}
+.pista{font-size:13px;color:var(--mute);margin:6px 0 0}
+.barra{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,10fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.barra:first-of-type{border-top:0}
+.barra .nom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra .pista2{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
+.barra .pista2 i{display:block;height:100%;border-radius:99px;background:var(--gain)}
+.barra .pista2 i.lento{background:var(--warn)}
+.barra .d{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:62px}
+.barra .d small{color:var(--mute);font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header><div><h1>Reventa</h1><div class="sub" id="sub">Tu negocio en Vinted</div></div><button class="mas" id="bAnadir" aria-label="Añadir prenda">+</button></header>
+<header><div><h1>Reventa</h1><div class="sub" id="sub">Tu negocio en Vinted</div></div><div class="acciones"><button class="mas calc" id="bCalc" aria-label="¿Me compensa comprarla?">🧮</button><button class="mas" id="bAnadir" aria-label="Añadir prenda">+</button></div></header>
 <main>
   <!-- Resumen -->
   <section id="vResumen">
@@ -101,6 +120,10 @@ nav button.on{background:var(--card2);color:var(--acc)}
     <div class="card" style="margin-top:12px"><h2>Lo que mejor te funciona</h2>
       <div class="seg" id="segAgrupar"><button data-g="marca" class="on">Marca</button><button data-g="tipo">Tipo</button><button data-g="talla">Talla</button><button data-g="origen">Origen</button></div>
       <div id="ranking"></div></div>
+    <div class="card"><h2>¿Cuánto tarda en venderse?</h2>
+      <p class="muted" style="margin-top:0">Media de días desde que la publicas hasta que se vende, con tus propias ventas. Lo de arriba es lo que antes vuelve en dinero.</p>
+      <div class="seg" id="segDias"><button data-g="marca" class="on">Marca</button><button data-g="tipo">Tipo</button></div>
+      <div id="tablaDias"></div></div>
     <div class="card"><h2>Paradas (más de 21 días)</h2><div id="paradas"></div></div>
   </section>
   <!-- Stock -->
@@ -164,6 +187,22 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <label for="vGastos">Otros gastos (envío que pagas tú, bolsa…) (€)</label><input id="vGastos" inputmode="decimal" placeholder="0,00">
   <div class="resumen"><span>Beneficio</span><span id="vBen">—</span></div>
   <div class="dos"><button type="button" class="btn sec" id="bCancelarV">Cancelar</button><button type="submit" class="btn">Guardar venta</button></div>
+</form></div>
+
+<!-- Hoja: ¿me compensa comprarla? -->
+<div class="hoja hidden" id="hCalc"><form class="panel" id="fCalc" autocomplete="off">
+  <h3>🧮 ¿Me compensa comprarla?</h3>
+  <p class="muted" style="margin:4px 0 0">Úsala en la tienda antes de pagar. Usa la guía de marcas y tus propias ventas.</p>
+  <div class="dos"><div><label for="cMarca">Marca</label><select id="cMarca"></select></div>
+    <div><label for="cModelo">Modelo</label><select id="cModelo"></select></div></div>
+  <div id="cOtraMarcaBox" class="hidden"><label for="cOtraMarca">Nombre de la marca</label><input id="cOtraMarca" list="marcas" maxlength="40"></div>
+  <div class="dos"><div><label for="cTipo">Tipo</label><select id="cTipo"></select></div>
+    <div><label for="cCoste">Te cuesta (€)</label><input id="cCoste" inputmode="decimal" placeholder="0,00"></div></div>
+  <div class="dos"><div><label for="cVenta">La venderías por (€)</label><input id="cVenta" inputmode="decimal" placeholder="0,00"></div>
+    <div><label for="cGastos">Gastos (envío, bolsa…) (€)</label><input id="cGastos" inputmode="decimal" placeholder="0,00"></div></div>
+  <p class="pista" id="cPista"></p>
+  <div id="cResultado"></div>
+  <div class="dos"><button type="button" class="btn sec" id="bCerrarCalc">Cerrar</button><button type="button" class="btn" id="bCalcAnadir">Comprada: añadir</button></div>
 </form></div>
 
 <datalist id="marcas"></datalist><datalist id="origenes"></datalist>
@@ -260,6 +299,19 @@ function pintarResumen() {
   $('paradas').innerHTML = par.length ? par.map(p => itemHtml(p, `<span class="chip warn">${dias(p.fPub, hoy())} días</span>`)).join('') +
     '<p class="muted" style="margin-bottom:0">Consejo: bájalas un 10–15 % o renueva fotos y descripción; en Vinted lo que lleva mucho tiempo sale menos en las búsquedas.</p>'
     : '<p class="muted">Nada parado. 👌</p>';
+  pintarDias();
+}
+let agruparDias = 'marca';
+function pintarDias() {
+  const g = {};
+  for (const p of vendidas()) { const k = p[agruparDias] || 'Sin indicar'; (g[k] ||= []).push(diasVenta(p)); }
+  const filas = Object.entries(g).map(([k, ds]) => ({k, n: ds.length, d: media(ds)})).sort((a, b) => a.d - b.d || b.n - a.n);
+  if (!filas.length) { $('tablaDias').innerHTML = '<p class="muted" style="margin:0">Cuando vendas tus primeras prendas verás aquí qué se vende antes.</p>'; return; }
+  const max = Math.max(...filas.map(f => f.d), 1), global = media(vendidas().map(diasVenta));
+  $('tablaDias').innerHTML = filas.map(f => `<div class="barra"><span class="nom">${esc(f.k)}</span>
+    <span class="pista2"><i class="${f.d > global ? 'lento' : ''}" style="width:${Math.max(4, Math.round(f.d / max * 100))}%"></i></span>
+    <span class="d">${Math.round(f.d)} ${Math.round(f.d) === 1 ? 'día' : 'días'} <small>· ${f.n}</small></span></div>`).join('') +
+    `<p class="muted" style="margin-bottom:0">Verde: más rápido que tu media (${Math.round(global)} días). Amarillo: más lento. El número pequeño es cuántas has vendido: con 1 o 2 ventas el dato aún es poco fiable.</p>`;
 }
 function itemHtml(p, extra = '') {
   const nombre = [p.marca, p.modelo || p.tipo].filter(Boolean).join(' · ');
@@ -403,8 +455,99 @@ $('fVender').onsubmit = e => {
 $('bCancelarV').onclick = () => cerrar('hVender');
 document.querySelectorAll('.hoja').forEach(h => h.onclick = e => { if (e.target === h) h.classList.add('hidden'); });
 
+// ---------- calculadora: ¿me compensa comprarla? ----------
+const rango = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/); return m ? [num(m[1]), num(m[2])] : null; };
+const tope = s => { const m = String(s || '').match(/(\d+(?:[.,]\d+)?)/); return m ? num(m[1]) : null; };
+const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+function tipoDe(nombre) {
+  const n = nombre.toLowerCase();
+  for (const [re, t] of [[/sudadera|cremallera|hoodie/, 'Sudadera'], [/plumas|nuptse|puffer|acolchad|chaqueta|cortavientos|windrunner|polar|denali|synchilla|retro|better sweater|cazadora|trucker|detroit|firebird|sobrecamisa/, 'Chaqueta'],
+    [/abrigo/, 'Abrigo'], [/vaquero|501|505|550 vintage/, 'Vaqueros'], [/camisa|oxford/, 'Camisa'], [/polo/, 'Polo'], [/jersey|punto/, 'Jersey'], [/tech fleece|chándal/, 'Chándal'],
+    [/samba|gazelle|air force|air max|530|550|9060|2002r|zapatilla/, 'Zapatillas'], [/gorro|gorra/, 'Gorra'], [/camiseta/, 'Camiseta']]) if (re.test(n)) return t;
+  return null;
+}
+$('cTipo').innerHTML = TIPOS.map(([t, e]) => `<option value="${t}">${e} ${t}</option>`).join('');
+const OTRA = '__otra', OTRO = '__otro';
+const calcMarca = () => $('cMarca').value === OTRA ? $('cOtraMarca').value.trim() : $('cMarca').value;
+const calcGuia = () => GUIA.find(b => igual(b.m, calcMarca()));
+const calcModelo = () => { const b = calcGuia(), i = $('cModelo').value; return b && i !== OTRO ? b.modelos[+i] : null; };
+function abrirCalc() {
+  const propias = [...new Set(datos.prendas.map(p => p.marca).filter(m => m && !GUIA.some(b => igual(b.m, m))))];
+  const actual = $('cMarca').value;
+  $('cMarca').innerHTML = GUIA.map(b => `<option value="${esc(b.m)}">${esc(b.m)}</option>`).join('') +
+    (propias.length ? `<optgroup label="Tus marcas">${propias.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</optgroup>` : '') +
+    `<option value="${OTRA}">Otra marca…</option>`;
+  if (actual && [...$('cMarca').options].some(o => o.value === actual)) $('cMarca').value = actual;
+  else { $('cMarca').value = GUIA[0].m; cambiarMarca(); }
+  calcular(); $('hCalc').classList.remove('hidden');
+}
+function cambiarMarca() {
+  $('cOtraMarcaBox').classList.toggle('hidden', $('cMarca').value !== OTRA);
+  const b = calcGuia();
+  $('cModelo').innerHTML = (b ? b.modelos.map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('') : '') + `<option value="${OTRO}">Otro modelo</option>`;
+  cambiarModelo();
+}
+function cambiarModelo() {
+  const x = calcModelo();
+  if (x) { const t = tipoDe(x.n); if (t) $('cTipo').value = t; const r = rango(x.v); $('cVenta').value = r ? String(Math.round((r[0] + r[1]) / 2)) : ''; }
+  else { const h = historial(calcMarca(), $('cTipo').value); $('cVenta').value = h.mt.length ? String(Math.round(media(h.mt.map(p => p.vendida.precio)))) : ''; }
+  calcular();
+}
+function historial(marca, tipo) {
+  const v = vendidas();
+  return {mt: v.filter(p => igual(p.marca, marca) && p.tipo === tipo), m: v.filter(p => igual(p.marca, marca)), t: v.filter(p => p.tipo === tipo)};
+}
+function calcular() {
+  const marca = calcMarca(), tipo = $('cTipo').value, b = calcGuia(), x = calcModelo(), h = historial(marca, tipo);
+  const coste = num($('cCoste').value), venta = num($('cVenta').value), gastos = num($('cGastos').value) || 0;
+  // pista con lo que sabemos
+  const pistas = [];
+  if (x) pistas.push(`Guía: se revende a ${x.v}; págalo ${x.c}.`);
+  else if (b) pistas.push(`Guía de ${b.m}: se suele revender a ${b.rango}.`);
+  const ref = h.mt.length ? h.mt : h.m;
+  if (ref.length) pistas.push(`Tus ventas de ${marca}${h.mt.length ? ' (' + tipo.toLowerCase() + ')' : ''}: ${ref.length}, a ${eur(Math.round(media(ref.map(p => p.vendida.precio))))} de media.`);
+  $('cPista').textContent = pistas.join(' ');
+  // días estimados: primero tus ventas más parecidas, luego la guía
+  const fuenteD = [[h.mt, `${marca} · ${tipo.toLowerCase()}`], [h.m, marca], [h.t, tipo.toLowerCase()]].find(([a]) => a.length);
+  const dEst = fuenteD ? media(fuenteD[0].map(diasVenta)) : null;
+  const txtDias = fuenteD ? `Con tus ventas de ${fuenteD[1]}, tarda unos <b>${Math.round(dEst)} días</b> en venderse${fuenteD[0].length < 3 ? ' (aún con pocos datos)' : ''}.`
+    : b ? `Aún no has vendido de esta marca. Según la guía: ${ROT[b.rot].toLowerCase()}.` : 'Aún no tienes ventas parecidas para saber cuánto tarda.';
+  if (coste == null || venta == null || coste <= 0) {
+    $('cResultado').innerHTML = `<p class="pista">Pon lo que te cuesta y a cuánto la venderías para ver si compensa. ${txtDias}</p>`; return;
+  }
+  const ben = Math.round((venta - coste - gastos) * 100) / 100, mult = venta / coste, maxPagar = x ? tope(x.c) : Math.floor(venta / 2.5);
+  let nivel;
+  if (ben <= 0) nivel = 'no';
+  else if (x && maxPagar != null) nivel = coste <= maxPagar ? 'si' : coste <= maxPagar * 1.15 ? 'justo' : 'no';
+  else nivel = mult >= 2.5 ? 'si' : mult >= 1.8 ? 'justo' : 'no';
+  if (nivel === 'si' && dEst != null && dEst > 30) nivel = 'justo';
+  const titulo = {si: '✅ Cómprala', justo: '🤔 Justo: intenta bajarla', no: '❌ No compensa'}[nivel];
+  const exp = {si: `Te deja buen margen: la vendes por ${mult.toFixed(1).replace('.', ',')} veces lo que pagas.`,
+    justo: dEst != null && dEst > 30 && ben > 0 && (x ? coste <= maxPagar : mult >= 2.5) ? 'El precio está bien, pero esto te tarda mucho en venderse: tendrás el dinero parado.' : `Ganas algo, pero poco. Intenta pagar ${eur(maxPagar)} o menos.`,
+    no: ben <= 0 ? 'A ese precio pierdes dinero.' : `Pagas demasiado para lo que se revende. Como mucho ${eur(maxPagar)}.`}[nivel];
+  $('cResultado').innerHTML = `<div class="veredicto ${nivel}"><div class="v1">${titulo}</div><div class="v2">${exp}</div><div class="v2">${txtDias}</div></div>
+    <div class="cifras"><div><b class="${ben >= 0 ? 'gain' : 'loss'}">${ben >= 0 ? '+' : ''}${eur(ben)}</b><span>Ganarías</span></div>
+      <div><b>${Math.round(ben / coste * 100)} %</b><span>Margen</span></div>
+      <div><b>${eur(maxPagar)}</b><span>Paga como mucho</span></div></div>
+    ${x ? `<div class="modelo" style="border:0;padding-bottom:0"><a href="${esc(vintedUrl(x.q))}" target="_blank" rel="noopener">Ver precios en Vinted ↗</a></div>` : ''}`;
+}
+$('cMarca').onchange = cambiarMarca; $('cModelo').onchange = cambiarModelo;
+$('cOtraMarca').oninput = calcular; $('cTipo').onchange = calcular;
+['cCoste', 'cVenta', 'cGastos'].forEach(id => $(id).oninput = calcular);
+$('fCalc').onsubmit = e => e.preventDefault();
+$('bCerrarCalc').onclick = () => cerrar('hCalc');
+$('bCalcAnadir').onclick = () => {
+  const coste = num($('cCoste').value); if (coste == null) return toast('Pon cuánto te cuesta');
+  const x = calcModelo(), marca = calcMarca(), tipo = $('cTipo').value, venta = num($('cVenta').value);
+  cerrar('hCalc'); abrirPrenda(null);
+  $('fMarca').value = marca; $('fTipo').value = tipo; $('fModelo').value = x ? x.n : '';
+  $('fCoste').value = String(coste).replace('.', ','); $('fPrecio').value = venta != null ? String(venta).replace('.', ',') : ''; calcBen();
+};
+
 // ---------- navegación y ajustes ----------
 $('bAnadir').onclick = () => abrirPrenda(null);
+$('bCalc').onclick = abrirCalc;
+$('segDias').onclick = e => { const b = e.target.closest('button'); if (!b) return; agruparDias = b.dataset.g; $('segDias').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarDias(); };
 document.addEventListener('click', e => { const it = e.target.closest('.item[data-id]'); if (it) abrirPrenda(datos.prendas.find(p => p.id === it.dataset.id)); });
 document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; scrollTo(0, 0); pintar(); } };
 $('segAgrupar').onclick = e => { const b = e.target.closest('button'); if (!b) return; agrupar = b.dataset.g; $('segAgrupar').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintar(); };
