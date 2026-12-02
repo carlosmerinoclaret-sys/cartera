@@ -183,9 +183,12 @@ Stock actual (pares sin vender): ${JSON.stringify(stock)}
 Responde SOLO con un JSON: {"acciones":[...],"respuesta":"frase corta en español que resume lo que vas a apuntar"}. Si lo que dice no tiene que ver con compras o ventas, devuelve "acciones": [] y en "respuesta" explica en una frase qué puede decir (por ejemplo: «He vendido unas Light Blue de la 42 por 75 euros»).`;
   const mensajes = [{ role: 'system', content: sistema }, { role: 'user', content: texto }];
   let crudo = '', ultimoError = '';
-  for (const modelo of ['@cf/zai-org/glm-4.7-flash', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct']) {
+  let usado = '';
+  const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('tardó demasiado')), ms))]);
+  for (const modelo of ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.1-8b-instruct']) {
     try {
-      const r = await ai.run(modelo, { messages: mensajes, max_tokens: 900, temperature: 0.1 });
+      const r = await conLimite(ai.run(modelo, { messages: mensajes, max_tokens: 700, temperature: 0.1 }), 15000);
+      usado = modelo;
       crudo = typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || '';
       if (crudo && crudo.includes('{')) break;
     } catch (e) { ultimoError = String(e.message || e); }
@@ -204,7 +207,7 @@ Responde SOLO con un JSON: {"acciones":[...],"respuesta":"frase corta en españo
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(a.fecha || '') ? a.fecha : hoy,
     id: ids.has(String(a.id)) ? String(a.id) : null,
   })).filter(a => a.tipo);
-  return { acciones, respuesta: String(j.respuesta || '').slice(0, 300) };
+  return { acciones, respuesta: String(j.respuesta || '').slice(0, 300), modelo: usado };
 }
 
 async function sha(s) {
