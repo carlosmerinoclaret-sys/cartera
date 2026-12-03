@@ -358,6 +358,8 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remo
 
 // ---------- datos (en el móvil y en la nube) ----------
 let datos = {prendas: [], ts: 0};
+const ORIGEN = 'Hacoo'; // todas las Spezial vienen de Hacoo
+const proveedor = () => datos.ajustes?.proveedor || ORIGEN;
 try { datos = JSON.parse(localStorage.getItem('reventa') || '') || datos; } catch {}
 let clave = '';
 try { clave = localStorage.getItem('reventa-clave') || ''; } catch {}
@@ -401,6 +403,7 @@ const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 let vista = 'vResumen', agrupar = 'color';
 const NOMBRE_GRUPO = {tipo: 'Modelo', color: 'Color', talla: 'Talla', origen: 'Origen'};
 function pintar() {
+  datos.prendas.forEach(p => { if (!p.origen) p.origen = proveedor(); }); // todas vienen de Hacoo
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
   ['vResumen', 'vStock', 'vVendidas', 'vMarcas', 'vAjustes'].forEach(v => $(v).classList.toggle('hidden', v !== vista));
   $('sub').textContent = `${stock().length} en stock · ${vendidas().length} vendidos`;
@@ -539,7 +542,7 @@ function pintarTallas() {
 }
 $('segTallas').onclick = e => { const b = e.target.closest('button'); if (!b) return; vistaTallas = b.dataset.g; $('segTallas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarTallas(); };
 
-function pintarAjustes() { $('miClave').textContent = clave; const a = datos.ajustes || {}; $('ajProv').value = a.proveedor || ''; $('ajCoste').value = a.coste != null ? String(a.coste).replace('.', ',') : ''; }
+function pintarAjustes() { $('miClave').textContent = clave; const a = datos.ajustes || {}; $('ajProv').value = a.proveedor || ORIGEN; $('ajCoste').value = a.coste != null ? String(a.coste).replace('.', ',') : ''; }
 $('bGuardarAj').onclick = () => { datos.ajustes = {...(datos.ajustes || {}), proveedor: $('ajProv').value.trim(), coste: num($('ajCoste').value)}; guardar(); toast('Proveedor guardado'); };
 
 // ---------- hojas ----------
@@ -555,7 +558,7 @@ function abrirPrenda(p) {
   $('fTipo').value = TIPOS.some(t => t[0] === p?.tipo) ? p.tipo : 'Handball Spezial';
   const t = p?.talla || ''; if (t && ![...$('fTalla').options].some(o => o.value === t)) $('fTalla').insertAdjacentHTML('beforeend', `<option>${esc(t)}</option>`); $('fTalla').value = t;
   $('fModelo').value = p?.modelo || ''; $('fEstado').value = ESTADOS.includes(p?.estado) ? p.estado : 'Nuevas con caja'; $('fCodigo').value = p?.codigo || '';
-  $('fOrigen').value = p?.origen || ''; $('fCoste').value = p?.coste != null ? String(p.coste).replace('.', ',') : '';
+  $('fOrigen').value = p?.origen || proveedor(); $('fCoste').value = p?.coste != null ? String(p.coste).replace('.', ',') : '';
   $('fFCompra').value = p?.fCompra || hoy(); $('fFPub').value = p?.fPub || ''; $('fPrecio').value = p?.precio != null ? String(p.precio).replace('.', ',') : '';
   chipsColor('fColor', p?.color || '');
   $('accionesEditar').classList.toggle('hidden', !p);
@@ -931,7 +934,7 @@ function pintarAccionesVoz() {
       nota = p ? `<p class="nota ok">✓ Se marcará como vendido tu par ${esc(nombrePar(p))} (comprado ${corta(p.fCompra)}).</p>` : '<p class="nota aviso">No tienes este par en el stock: lo añadiré directamente como vendido.</p>';
     } else if (a.tipo === 'compra') {
       campos = `<div class="dos">${campoNum(i, 'coste', 'Coste por par (€)', a.coste)}<div><label>Cuántos pares</label><input inputmode="numeric" data-i="${i}" data-k="cantidad" value="${a.cantidad || 1}"></div></div>`;
-      nota = `<p class="nota ok">Se añadirá${a.cantidad > 1 ? 'n ' + a.cantidad + ' pares' : ' 1 par'} al stock${datos.ajustes?.proveedor ? ' (origen: ' + esc(datos.ajustes.proveedor) + ')' : ''}.</p>`;
+      nota = `<p class="nota ok">Se añadirá${a.cantidad > 1 ? 'n ' + a.cantidad + ' pares' : ' 1 par'} al stock (origen: ${esc(proveedor())}).</p>`;
     } else {
       campos = `<div class="dos">${campoNum(i, 'precio', 'Precio en Vinted (€)', a.precio ?? p?.precio)}<div></div></div>`;
       nota = p ? `<p class="nota ok">✓ Tu par ${esc(nombrePar(p))}.</p>` : `<p class="nota aviso">No tienes este par en el stock${a.tipo === 'publicar' ? ': lo añadiré al stock como publicado.' : ', así que no se cambiará nada.'}</p>`;
@@ -948,7 +951,7 @@ $('vozAcciones').oninput = e => { const el = e.target.closest('[data-k]'); if (!
 $('vozAcciones').onclick = e => { const b = e.target.closest('[data-quitar]'); if (!b) return; accionesVoz.splice(+b.dataset.quitar, 1); pintarAccionesVoz(); };
 function nuevoPar(a, extra) {
   return {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), marca: 'Adidas Spezial', tipo: 'Handball Spezial', modelo: a.nombre || '', color: a.color || '', talla: a.talla || '',
-    estado: 'Nuevas con caja', codigo: '', origen: datos.ajustes?.proveedor || '', coste: a.coste ?? 0, fCompra: a.fecha || hoy(), fPub: null, precio: null, ...extra};
+    estado: 'Nuevas con caja', codigo: '', origen: proveedor(), coste: a.coste ?? 0, fCompra: a.fecha || hoy(), fPub: null, precio: null, ...extra};
 }
 $('bVozOk').onclick = () => {
   const pares = emparejar();
