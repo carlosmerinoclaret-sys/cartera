@@ -857,7 +857,7 @@ function numerosEnCifras(t) {
 }
 const COLOR_PAL = [
   [/\b(light ?blue|azul(?:es)? clar\w*|celeste\w*|azul(?:es)? cielo|baby ?blue|blue fusion)\b/, 'Light Blue'],
-  [/\b(navy|azul(?:es)? marino\w*|marino\w*|azul(?:es)? oscur\w*|collegiate navy)\b/, 'Navy'],
+  [/\b(navy|navi|nabi|neivi|neivy|nevi|nei?vys?|azul(?:es)? marino\w*|marino\w*|azul(?:es)? oscur\w*|collegiate navy)\b/, 'Navy'],
   [/\b(negr[oa]s?|black|core black)\b/, 'Negro'],
   [/\b(gris(?:es)?|grey|gray|alumin\w*|carbon)\b/, 'Gris'],
   [/\b(blanc[oa]s?|white|wonder white)\b/, 'Blanco'],
@@ -921,7 +921,8 @@ function entenderLocal(frase) {
     if (precio != null && tallas.length && tallas.some(tt => tallaNum(tt) === precio) && !/(euros?|eur|pavos)/.test(trozo)) precio = null;
     // Cantidad en compras: «tres navy», «3 pares», o tantas como tallas
     let cantidad = 1;
-    const mc = trozo.match(/\b(\d{1,2})\s+(?:pares|par|zapatillas|spezial|unidades|light|navy|negr|gris|blanc|beige|crema|marr|granate|verde|rosa|roj|amarill|morad|naranja|azul)/);
+    const mc = trozo.match(/\b(\d{1,2})\s+(?:pares|par|zapatillas|zapas|spezial\w*|special\w*|especial\w*|handball|unidades|light|navy|navi|negr|gris|blanc|beige|crema|marr|granate|verde|rosa|roj|amarill|morad|naranja|azul)/)
+      || trozo.match(/^\S+(?:\s+\S+)?\s+(?:otras?\s+|otros?\s+|ya\s+)?(\d{1,2})(?!\s*(?:euros?|eur|pavos|€|[.,]\d|\s*[12]\/3))\b/);
     if (mc && +mc[1] < 25) cantidad = +mc[1];
     const base = {tipo, color, nombre: /\bespa[nñ]a\b/.test(trozo) ? 'España' : null, precio: null, coste: null, gastos: null, cantidad: 1, fecha, id: null};
     if (tipo === 'compra') {
@@ -930,9 +931,10 @@ function entenderLocal(frase) {
       else acciones.push({...base, talla: tallas[0] || null, coste, cantidad});
     } else {
       const lista = tallas.length ? tallas : [null];
-      lista.forEach(tt => acciones.push({...base, talla: tt, precio, gastos: tipo === 'venta' ? gastos : null}));
+      lista.forEach(tt => acciones.push({...base, talla: tt, precio, gastos: tipo === 'venta' ? gastos : null, cantidad: tipo === 'venta' && lista.length === 1 ? cantidad : 1}));
     }
   });
+  for (let k = 1; k < acciones.length; k++) { const a = acciones[k], prev = acciones[k - 1]; if (!a.color && !a.talla) { a.color = prev.color; a.talla = prev.talla; a.nombre = a.nombre || prev.nombre; } }
   // ¿Se ha entendido de verdad? Cada acción necesita color o talla, y la venta/publicación/precio su precio.
   const ok = acciones.length && acciones.every(a => (a.color || a.talla) && (a.tipo === 'compra' || a.precio != null));
   return ok ? acciones : null;
@@ -1034,37 +1036,51 @@ function costeHabitual(color) {
   const ult = datos.prendas.filter(p => p.coste != null && (!color || p.color === color)).sort((a, b) => (b.fCompra || '').localeCompare(a.fCompra || ''))[0];
   return datos.ajustes?.coste ?? ult?.coste ?? null;
 }
-// Empareja cada acción con un par del stock (sin usar el mismo par dos veces)
-function emparejar() {
-  const usados = new Set();
+// Empareja cada venta/publicación/precio con pares concretos (sin usar el mismo par dos veces).
+// Primero los pares que compras en la MISMA frase («he comprado 5 Navy y he vendido 3»), luego tu stock, del más antiguo al más nuevo.
+function poolVoz(reales) {
+  const delLote = [];
+  if (reales) accionesVoz.forEach(a => { if (a.tipo === 'compra') (a._ids || []).forEach(id => { const p = datos.prendas.find(x => x.id === id); if (p) delLote.push(p); }); });
+  else accionesVoz.forEach((a, i) => { if (a.tipo === 'compra') for (let n = 0; n < (a.cantidad || 1); n++) delLote.push({id: `nuevo-${i}-${n}`, virtual: true, color: a.color || '', talla: a.talla || '', modelo: a.nombre || '', tipo: 'Handball Spezial', fCompra: a.fecha || hoy(), coste: a.coste}); });
+  const ids = new Set(delLote.map(p => p.id));
+  return delLote.concat(stock().filter(p => !ids.has(p.id)).sort((x, y) => (x.fCompra || '').localeCompare(y.fCompra || '')));
+}
+function emparejar(reales = false) {
+  const usados = new Set(), pool = poolVoz(reales);
   return accionesVoz.map(a => {
-    if (a.tipo === 'compra') return null;
-    let p = a.id && stock().find(x => x.id === a.id && x.color === (a.color || x.color) && x.talla === (a.talla || x.talla) && !usados.has(x.id));
-    if (!p) p = stock().filter(x => !usados.has(x.id) && (!a.color || x.color === a.color) && (!a.talla || x.talla === a.talla) && (a.color || a.talla))
-      .sort((x, y) => (x.fCompra || '').localeCompare(y.fCompra || ''))[0];
-    if (p) usados.add(p.id);
-    return p || null;
+    if (a.tipo === 'compra') return [];
+    const n = a.tipo === 'venta' ? (a.cantidad || 1) : 1, encaja = x => !usados.has(x.id) && (!a.color || x.color === a.color) && (!a.talla || x.talla === a.talla);
+    const out = [];
+    if (a.id) { const p = pool.find(x => x.id === a.id && encaja(x)); if (p) { out.push(p); usados.add(p.id); } }
+    if (a.color || a.talla) for (const x of pool) { if (out.length >= n) break; if (encaja(x)) { out.push(x); usados.add(x.id); } }
+    return out;
   });
 }
 const opcionesColor = sel => '<option value="">—</option>' + COLORES.map(([c]) => `<option${c === sel ? ' selected' : ''}>${esc(c)}</option>`).join('');
 const opcionesTalla = sel => '<option value="">—</option>' + TALLAS.map(t => `<option${t === sel ? ' selected' : ''}>${t}</option>`).join('');
 const campoNum = (i, k, etiqueta, v) => `<div><label>${etiqueta}</label><input inputmode="decimal" data-i="${i}" data-k="${k}" value="${v != null ? String(v).replace('.', ',') : ''}" placeholder="0,00"></div>`;
+const campoCant = (i, a, etiqueta) => `<div><label>${etiqueta}</label><input inputmode="numeric" data-i="${i}" data-k="cantidad" value="${a.cantidad || 1}"></div>`;
+const describirPares = ps => { const lote = ps.filter(p => p.virtual).length, reales = ps.filter(p => !p.virtual);
+  return [lote ? `${lote} de los que acabas de comprar` : '', reales.length ? reales.map(p => `${esc(nombrePar(p))} (comprado ${corta(p.fCompra)})`).join(', ') : ''].filter(Boolean).join(' y '); };
 function pintarAccionesVoz() {
   if (!accionesVoz.length) { $('vozAcciones').innerHTML = '<p class="nota aviso">No he encontrado ninguna venta, compra ni publicación. Pulsa «Repetir» y prueba con algo como: «He vendido las Navy de la 43 por 70».</p>'; $('bVozOk').disabled = true; return; }
   $('bVozOk').disabled = false;
   const pares = emparejar();
   $('vozAcciones').innerHTML = accionesVoz.map((a, i) => {
-    const [ic, nom] = TIPO_ACC[a.tipo], p = pares[i];
+    const [ic, nom] = TIPO_ACC[a.tipo], ps = pares[i], p = ps[0];
     let campos = '', nota = '';
     if (a.tipo === 'venta') {
-      campos = `<div class="dos">${campoNum(i, 'precio', 'Vendidas por (€)', a.precio)}${campoNum(i, 'gastos', 'Gastos (€)', a.gastos)}</div>` + (p ? '' : `<div class="dos">${campoNum(i, 'coste', 'Te costaron (€)', a.coste)}<div></div></div>`);
-      nota = p ? `<p class="nota ok">✓ Se marcará como vendido tu par ${esc(nombrePar(p))} (comprado ${corta(p.fCompra)}).</p>` : '<p class="nota aviso">No tienes este par en el stock: lo añadiré directamente como vendido.</p>';
+      const n = a.cantidad || 1, faltan = n - ps.length;
+      campos = `<div class="dos">${campoNum(i, 'precio', n > 1 ? 'Precio de cada par (€)' : 'Vendidas por (€)', a.precio)}${campoCant(i, a, 'Cuántos pares')}</div><div class="dos">${campoNum(i, 'gastos', 'Gastos (€)', a.gastos)}${faltan > 0 ? campoNum(i, 'coste', 'Te costaron (€)', a.coste) : '<div></div>'}</div>`;
+      nota = (ps.length ? `<p class="nota ok">✓ Se marcará${ps.length > 1 ? 'n' : ''} como vendido${ps.length > 1 ? 's' : ''}: ${describirPares(ps)}.</p>` : '') +
+        (faltan > 0 ? `<p class="nota aviso">${ps.length ? `${faltan > 1 ? 'Faltan' : 'Falta'} ${faltan}` : `No tienes ${n > 1 ? 'estos pares' : 'este par'}`} en el stock: ${faltan > 1 ? `añadiré ${faltan} pares` : 'lo añadiré'} directamente como vendido${faltan > 1 ? 's' : ''}.</p>` : '');
     } else if (a.tipo === 'compra') {
-      campos = `<div class="dos">${campoNum(i, 'coste', 'Coste por par (€)', a.coste)}<div><label>Cuántos pares</label><input inputmode="numeric" data-i="${i}" data-k="cantidad" value="${a.cantidad || 1}"></div></div>`;
-      nota = `<p class="nota ok">Se añadirá${a.cantidad > 1 ? 'n ' + a.cantidad + ' pares' : ' 1 par'} al stock (origen: ${esc(proveedor())}).</p>`;
+      const vendidosDeEste = pares.flat().filter(x => x.virtual && x.id.startsWith(`nuevo-${i}-`)).length, quedan = (a.cantidad || 1) - vendidosDeEste;
+      campos = `<div class="dos">${campoNum(i, 'coste', 'Coste por par (€)', a.coste)}${campoCant(i, a, 'Cuántos pares')}</div>`;
+      nota = `<p class="nota ok">Se añadirá${a.cantidad > 1 ? 'n ' + a.cantidad + ' pares' : ' 1 par'} (origen: ${esc(proveedor())})${vendidosDeEste ? ` · ${vendidosDeEste} vendido${vendidosDeEste > 1 ? 's' : ''} y ${quedan} en stock` : ' al stock'}.</p>`;
     } else {
       campos = `<div class="dos">${campoNum(i, 'precio', 'Precio en Vinted (€)', a.precio ?? p?.precio)}<div></div></div>`;
-      nota = p ? `<p class="nota ok">✓ Tu par ${esc(nombrePar(p))}.</p>` : `<p class="nota aviso">No tienes este par en el stock${a.tipo === 'publicar' ? ': lo añadiré al stock como publicado.' : ', así que no se cambiará nada.'}</p>`;
+      nota = p ? `<p class="nota ok">✓ ${p.virtual ? 'Uno de los que acabas de comprar' : 'Tu par ' + esc(nombrePar(p))}.</p>` : `<p class="nota aviso">No tienes este par en el stock${a.tipo === 'publicar' ? ': lo añadiré al stock como publicado.' : ', así que no se cambiará nada.'}</p>`;
       if (!p && a.tipo === 'publicar') campos += `<div class="dos">${campoNum(i, 'coste', 'Te costaron (€)', a.coste)}<div></div></div>`;
     }
     return `<div class="accion"><div class="acc-top"><b>${ic} ${nom}</b><button type="button" data-quitar="${i}" aria-label="Quitar">✕</button></div>
@@ -1073,38 +1089,42 @@ function pintarAccionesVoz() {
   }).join('');
 }
 $('vozAcciones').oninput = e => { const el = e.target.closest('[data-k]'); if (!el) return; const a = accionesVoz[+el.dataset.i], k = el.dataset.k;
-  a[k] = ['precio', 'gastos', 'coste'].includes(k) ? num(el.value) : k === 'cantidad' ? Math.min(20, Math.max(1, parseInt(el.value, 10) || 1)) : el.value || null;
-  if (['color', 'talla'].includes(k)) { a.id = null; pintarAccionesVoz(); } };
+  a[k] = ['precio', 'gastos', 'coste'].includes(k) ? num(el.value) : k === 'cantidad' ? Math.min(20, Math.max(1, parseInt(el.value, 10) || 1)) : el.value || null; };
+$('vozAcciones').onchange = e => { const el = e.target.closest('[data-k]'); if (!el) return; if (['color', 'talla'].includes(el.dataset.k)) accionesVoz[+el.dataset.i].id = null; if (['color', 'talla', 'cantidad'].includes(el.dataset.k)) pintarAccionesVoz(); };
 $('vozAcciones').onclick = e => { const b = e.target.closest('[data-quitar]'); if (!b) return; accionesVoz.splice(+b.dataset.quitar, 1); pintarAccionesVoz(); };
 function nuevoPar(a, extra) {
-  return {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), marca: 'Adidas Spezial', tipo: 'Handball Spezial', modelo: a.nombre || '', color: a.color || '', talla: a.talla || '',
+  return {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), marca: 'Adidas Spezial', tipo: 'Handball Spezial', modelo: a.nombre || '', color: a.color || '', talla: a.talla || '',
     estado: 'Nuevas con caja', codigo: '', origen: proveedor(), coste: a.coste ?? 0, fCompra: a.fecha || hoy(), fPub: null, precio: null, ...extra};
 }
 $('bVozOk').onclick = () => {
-  const pares = emparejar();
+  const previos = emparejar();
   for (const [i, a] of accionesVoz.entries()) {
     if (a.tipo === 'venta' && a.precio == null) return toast('Falta el precio de la venta');
-    if ((a.tipo === 'compra' || (!pares[i] && ['venta', 'publicar'].includes(a.tipo))) && a.coste == null) return toast('Falta lo que te costaron');
+    const faltan = a.tipo === 'venta' ? (a.cantidad || 1) - previos[i].length : a.tipo === 'publicar' && !previos[i].length ? 1 : 0;
+    if ((a.tipo === 'compra' || faltan > 0) && a.coste == null) return toast('Falta lo que te costaron');
   }
   const cuenta = {venta: 0, compra: 0, publicar: 0, precio: 0};
+  // 1) Primero las compras (así las ventas de la misma frase salen de esos pares)
+  accionesVoz.forEach(a => { if (a.tipo !== 'compra') return; a._ids = [];
+    for (let n = 0; n < (a.cantidad || 1); n++) { const p = nuevoPar(a, {}); datos.prendas.push(p); a._ids.push(p.id); }
+    cuenta.compra += a.cantidad || 1; });
+  // 2) Después ventas, publicaciones y precios, ya con los pares reales
+  const pares = emparejar(true);
   accionesVoz.forEach((a, i) => {
-    const p = pares[i];
+    const ps = pares[i];
     if (a.tipo === 'venta') {
-      const vend = {precio: a.precio, fecha: a.fecha || hoy(), gastos: a.gastos || 0};
-      if (p) { p.vendida = vend; if (!p.fPub) p.fPub = p.fCompra; }
-      else datos.prendas.push(nuevoPar(a, {fCompra: a.fecha || hoy(), fPub: a.fecha || hoy(), vendida: vend}));
-      cuenta.venta++;
-    } else if (a.tipo === 'compra') {
-      for (let n = 0; n < (a.cantidad || 1); n++) datos.prendas.push(nuevoPar(a, {}));
-      cuenta.compra += a.cantidad || 1;
+      const vend = () => ({precio: a.precio, fecha: a.fecha || hoy(), gastos: a.gastos || 0});
+      ps.forEach(p => { p.vendida = vend(); if (!p.fPub) p.fPub = p.fCompra; });
+      for (let n = ps.length; n < (a.cantidad || 1); n++) datos.prendas.push(nuevoPar(a, {fCompra: a.fecha || hoy(), fPub: a.fecha || hoy(), vendida: vend()}));
+      cuenta.venta += a.cantidad || 1;
     } else if (a.tipo === 'publicar') {
-      if (p) { p.fPub = a.fecha || hoy(); if (a.precio != null) p.precio = a.precio; }
+      if (ps[0]) { ps[0].fPub = a.fecha || hoy(); if (a.precio != null) ps[0].precio = a.precio; }
       else datos.prendas.push(nuevoPar(a, {fPub: a.fecha || hoy(), precio: a.precio}));
       cuenta.publicar++;
-    } else if (a.tipo === 'precio' && p && a.precio != null) { p.precio = a.precio; cuenta.precio++; }
+    } else if (a.tipo === 'precio' && ps[0] && a.precio != null) { ps[0].precio = a.precio; cuenta.precio++; }
   });
   guardar(); cerrar('hVoz');
-  const partes = [cuenta.venta && `${cuenta.venta} ${cuenta.venta === 1 ? 'venta' : 'ventas'}`, cuenta.compra && `${cuenta.compra} ${cuenta.compra === 1 ? 'par comprado' : 'pares comprados'}`,
+  const partes = [cuenta.compra && `${cuenta.compra} ${cuenta.compra === 1 ? 'par comprado' : 'pares comprados'}`, cuenta.venta && `${cuenta.venta} ${cuenta.venta === 1 ? 'venta' : 'ventas'}`,
     cuenta.publicar && `${cuenta.publicar} ${cuenta.publicar === 1 ? 'publicado' : 'publicados'}`, cuenta.precio && `${cuenta.precio} ${cuenta.precio === 1 ? 'precio' : 'precios'}`].filter(Boolean);
   toast(partes.length ? '✅ Apuntado: ' + partes.join(', ') : 'No había nada que guardar');
 };
