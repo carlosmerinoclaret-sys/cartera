@@ -758,7 +758,7 @@ async function tareasCron(env) {
   const [hh, mm] = ahora.split(':').map(Number);
   const hoy = hoyMadrid();
   const domingo = new Date(hoy + 'T12:00:00Z').getUTCDay() === 0;
-  const recordatorio = hh === 21 && mm < 30, resumen = domingo && hh === 22 && mm >= 30;
+  const recordatorio = hh === 20 && mm < 30, resumen = domingo && hh === 22 && mm >= 30;
   if (!recordatorio && !resumen) return;
   const casas = (await db.prepare('SELECT DISTINCT casa FROM tareas_subs').all()).results.map(r => r.casa);
   for (const casa of casas) {
