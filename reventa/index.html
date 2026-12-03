@@ -53,6 +53,7 @@ td:first-child{text-align:left;white-space:normal;font-weight:600}
 .item .t span{font-size:13px;color:var(--mute)}
 .item .p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .item .p b{display:block;font-weight:600}.item .p span{font-size:13px}
+.item .t .chip.anuncio,.chip.anuncio{background:var(--acc);color:#1c2a0e;margin-top:6px;padding:5px 11px;opacity:1}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--card2);color:var(--mute)}
 .chip.warn{background:#ffd27a22;color:var(--warn)}
 .vacio{text-align:center;padding:20px 8px}
@@ -152,7 +153,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
     <div class="card"><h2>Paradas (más de 21 días)</h2><div id="paradas"></div></div>
   </section>
   <!-- Stock -->
-  <section id="vStock" class="hidden"><div class="card"><h2>En venta y por publicar</h2><div id="listaStock"></div></div></section>
+  <section id="vStock" class="hidden"><div class="card"><h2>En venta y por publicar</h2><p class="muted" style="margin-top:0">Toca «📝 Anuncio» en un par y te genero el título y la descripción para copiarlos en Vinted.</p><div id="listaStock"></div></div></section>
   <!-- Vendidas -->
   <section id="vVendidas" class="hidden"><div class="card"><h2>Vendidas</h2><div id="listaVendidas"></div></div></section>
   <!-- Guía Spezial -->
@@ -208,6 +209,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
 <!-- Hoja: añadir / editar par -->
 <div class="hoja hidden" id="hPrenda"><form class="panel" id="fPrenda">
   <h3 id="tPrenda">Nuevo par</h3>
+  <button type="button" class="btn" id="bAnuncio" style="margin-top:10px">📝 Generar título y descripción para Vinted</button>
   <select id="fTipo" class="hidden"></select>
   <div class="dos"><div><label for="fTalla">Talla (EU)</label><select id="fTalla"></select></div>
     <div><label for="fEstado">Estado</label><select id="fEstado"></select></div></div>
@@ -220,7 +222,6 @@ nav button.on{background:var(--card2);color:var(--acc)}
   <div class="dos"><div><label for="fFCompra">Fecha de compra</label><input id="fFCompra" type="date"></div>
     <div><label for="fFPub">Publicadas en Vinted</label><input id="fFPub" type="date"></div></div>
   <div class="resumen"><span>Beneficio si se venden a ese precio</span><span id="fBen">—</span></div>
-  <button type="button" class="btn sec" id="bAnuncio">📝 Crear anuncio para Vinted</button>
   <div class="dos"><button type="button" class="btn sec" id="bCancelar">Cancelar</button><button type="submit" class="btn">Guardar</button></div>
   <div id="accionesEditar" class="hidden"><button type="button" class="btn" id="bVender">💸 Marcar como vendidas</button><button type="button" class="btn sec hidden" id="bNoVendida">Deshacer venta</button><button type="button" class="btn peligro" id="bBorrar">Borrar par</button></div>
 </form></div>
@@ -455,7 +456,8 @@ function itemHtml(p, extra = '') {
   const sub = p.vendida ? `Vendidas ${corta(p.vendida.fecha)} · ${diasVenta(p)} días` : p.fPub ? `Publicadas ${corta(p.fPub)}` : 'Sin publicar';
   const der = p.vendida ? `<b class="${beneficio(p) >= 0 ? 'gain' : 'loss'}">${beneficio(p) >= 0 ? '+' : ''}${eur(beneficio(p))}</b><span class="muted">${eur(p.vendida.precio)}</span>`
     : `<b>${p.precio != null ? eur(p.precio) : '—'}</b><span class="muted">costaron ${eur(p.coste)}</span>`;
-  return `<button class="item" data-id="${esc(p.id)}"><span class="tag">${icono(p.tipo)}</span><span class="t"><b>${dot(p.color)}${esc(nombrePar(p))}</b><span>${sub}</span> ${extra}</span><span class="p">${der}</span></button>`;
+  const anuncio = p.vendida ? '' : `<span class="chip anuncio" data-anuncio="${esc(p.id)}" role="button">📝 Anuncio</span>`;
+  return `<button class="item" data-id="${esc(p.id)}"><span class="tag">${icono(p.tipo)}</span><span class="t"><b>${dot(p.color)}${esc(nombrePar(p))}</b><span>${sub}</span> ${extra}${anuncio}</span><span class="p">${der}</span></button>`;
 }
 function pintarStock() {
   const l = stock().sort((a, b) => (b.fPub || b.fCompra || '').localeCompare(a.fPub || a.fCompra || ''));
@@ -989,7 +991,10 @@ $('bCalc').onclick = abrirCalc;
   const on = !b.classList.contains('on'); $(id).querySelectorAll('button').forEach(x => x.classList.remove('on')); if (on) b.classList.add('on');
   if (id === 'cColor') cambiarModelo(); });
 $('segDias').onclick = e => { const b = e.target.closest('button'); if (!b) return; agruparDias = b.dataset.g; $('segDias').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintarDias(); };
-document.addEventListener('click', e => { const it = e.target.closest('.item[data-id]'); if (it) abrirPrenda(datos.prendas.find(p => p.id === it.dataset.id)); });
+document.addEventListener('click', e => {
+  const an = e.target.closest('[data-anuncio]');
+  if (an) { e.stopPropagation(); const p = datos.prendas.find(x => x.id === an.dataset.anuncio); if (p) { abrirPrenda(p); $('bAnuncio').click(); } return; }
+  const it = e.target.closest('.item[data-id]'); if (it) abrirPrenda(datos.prendas.find(p => p.id === it.dataset.id)); });
 document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) { vista = b.dataset.v; scrollTo(0, 0); pintar(); } };
 $('segAgrupar').onclick = e => { const b = e.target.closest('button'); if (!b) return; agrupar = b.dataset.g; $('segAgrupar').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pintar(); };
 $('bCopiarClave').onclick = async () => { try { await navigator.clipboard.writeText(clave); toast('Código copiado'); } catch { toast('Mantén pulsado el código para copiarlo'); } };
