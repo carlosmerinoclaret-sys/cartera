@@ -63,6 +63,9 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .ok{background:var(--c)!important;color:#fff!important;border-color:var(--c)!important}
 .av{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .av p{margin:0;flex:1 1 220px;font-size:15px}
+.who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.who button{font:800 20px "Baloo 2",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 10px;border-radius:20px;border:2px solid var(--c);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
+.who .big{width:56px;height:56px;font-size:28px}
 .empty{padding:22px;text-align:center;color:var(--soft);font-weight:600}
 .days{display:grid;gap:8px}
 .day{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
@@ -112,6 +115,8 @@ const LS='tareas-casa';
 let S={done:{},reroll:{},asig:{},cambios:[]};
 try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&c.done)S=c}catch(e){}
 let offset=0,busy=0,sw=null;
+let YO='';try{YO=localStorage.getItem(LS+'-yo')||''}catch(e){}
+if(!PEOPLE.some(p=>p.id===YO))YO='';
 function norm(){S.done=S.done||{};S.reroll=S.reroll||{};S.asig=S.asig||{};S.cambios=(S.cambios||[]).filter(c=>P(c.de)&&P(c.para)&&T(c.t1)&&T(c.t2))}
 norm();
 const $=s=>document.querySelector(s);
@@ -180,10 +185,10 @@ function dayLabel(d){
 const tick='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/><\/svg>';
 
 function taskRow(x,d,showMag){
- const done=isDone(d,x.t.id);
- const canSw=!showMag&&!done&&dayNum(d)>=dayNum(new Date());
+ const done=isDone(d,x.t.id),mia=x.p.id===YO;
+ const canSw=!showMag&&mia&&!done&&dayNum(d)>=dayNum(new Date());
  return `<div class="task${done?' done':''}" style="--c:${x.p.c}">
-  ${showMag?`<span class="chk ro" aria-label="${done?'Hecha':'Pendiente'}">${tick}</span>`:`<button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>`}
+  ${!mia?`<span class="chk ro" aria-label="${done?'Hecha':'Pendiente'}">${tick}</span>`:`<button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>`}
   <div><div class="tn">${esc(x.t.n)}</div><div class="tm">${x.sw?'Cambiada · ':''}${esc(x.t.m)}</div></div>
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
@@ -211,11 +216,17 @@ function pagaCard(me){
   <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de lunes a domingo) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
 }
 
+function chooser(){
+ $('#root').innerHTML=`<h1>¿Quién eres?</h1><p class="sub">Elige tu nombre. Este móvil quedará a tu nombre: solo podrás marcar tus tareas y te llegarán tus avisos.</p>
+  <div class="who">${PEOPLE.map(p=>`<button data-yo="${p.id}" style="--c:${p.c}"><span class="big">${esc(p.n[0])}</span>${esc(p.n)}</button>`).join('')}</div>`;
+ document.querySelectorAll('[data-yo]').forEach(b=>b.onclick=()=>{YO=b.dataset.yo;try{localStorage.setItem(LS+'-yo',YO)}catch(e){}history.replaceState(null,'','#'+YO);render()});
+}
 function render(){
+ if(!YO){chooser();return}
  const who=(location.hash||'').slice(1);
  const me=PEOPLE.find(p=>p.id===who);
  const d=today(),pl=plan(d);
- const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}</a>`).join('')}</nav>`;
+ const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
  const top=`<div class="top"><h1>${me?'Tareas de '+esc(me.n):'Tareas de casa'}</h1>
   <div class="datebar"><button id="prev" aria-label="Día anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Día siguiente">›</button></div></div>
   <p class="sub">${esc(dayLabel(d))} · ${d.toLocaleDateString('es-ES',{day:'numeric',month:'long'})}${pl.some(x=>x.t.id==='banos')?' · toca baños':''}</p>`;
@@ -228,7 +239,8 @@ function render(){
   body+=reqs(me);
   body+=`<div class="board">${mine.length?mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
   body+=panel(me,d);
-  body+=avisosHtml(me);
+  if(me.id===YO)body+=avisosHtml(me);
+  else body+=`<p class="tm">Estás viendo las tareas de ${esc(me.n)}. Solo ${esc(me.n)} puede marcarlas desde su móvil.</p>`;
   body+=`<h2>Próximos días</h2><div class="days">${[1,2,3,4,5,6].map(i=>{const dd=addDays(d,i);const m=plan(dd).filter(x=>x.p.id===me.id);return `<div class="day"><b>${esc(dayLabel(dd))}</b><span>${m.length?m.map(x=>esc(x.t.n)).join(' · '):'Libre'}</span></div>`}).join('')}</div>`;
  }else{
   body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
@@ -236,7 +248,7 @@ function render(){
   const st=semana();
   body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga entera: '+eur(EUROS[p.id]):'Ahora: '+cobro(p.id,g.frac)+' de '+eur(EUROS[p.id])+' · le faltan '+g.faltan+' para la entera'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa cobra la paga entera; por debajo, cobra el porcentaje de tareas que haya hecho. Cada uno marca sus tareas desde su sección.</p>`;
  }
- body+=`<div class="foot"><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
+ body+=`<div class="foot"><span class="note">Este móvil es de <b>${esc(P(YO).n)}</b>. <button class="link" id="cambiaYo">Cambiar</button></span><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
  $('#root').innerHTML=tabs+top+body;
  $('#prev').onclick=()=>{offset--;render()};
  $('#next').onclick=()=>{offset++;render()};
@@ -244,12 +256,14 @@ function render(){
  if($('#reroll'))$('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k}).then(subirPlan)};
  document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
  bindSwap(me,d);
- bindAvisos(me);
+ if(me&&me.id===YO)bindAvisos(me);
+ const cy=$('#cambiaYo');if(cy)cy.onclick=()=>{YO='';try{localStorage.removeItem(LS+'-yo')}catch(e){}sw=null;render()};
  try{localStorage.setItem(LS+'-tab',who)}catch(e){}
  const on=document.querySelector('.tabs a.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
 }
 
 function reqs(me){
+ if(me.id!==YO)return '';
  const inc=S.cambios.filter(c=>c.para===me.id),out=S.cambios.filter(c=>c.de===me.id);
  let h='';
  for(const c of inc)h+=`<div class="req" style="--c:${P(c.de).c}"><p><b>${esc(P(c.de).n)}</b> te propone un cambio: tú haces <b>${esc(T(c.t1).n)}</b> (${esc(kLabel(c.f1))}) y ${esc(P(c.de).n)} hace tu <b>${esc(T(c.t2).n)}</b> (${esc(kLabel(c.f2))}).</p><div class="row"><button class="btn ok" data-acc="${esc(c.id)}">Aceptar</button><button class="btn" data-rej="${esc(c.id)}">Rechazar</button></div></div>`;
@@ -338,7 +352,7 @@ async function send(body){
  catch(e){busy--;toast('No se pudo guardar'+(e.message?': '+e.message:'')+'. Inténtalo otra vez.');load()}
 }
 
-if(!location.hash){let t='';try{t=localStorage.getItem(LS+'-tab')||''}catch(e){}if(PEOPLE.some(p=>p.id===t))history.replaceState(null,'','#'+t)}
+if(!location.hash&&YO)history.replaceState(null,'','#'+YO);
 window.addEventListener('hashchange',render);
 render();load();
 setInterval(()=>{if(!document.hidden)load()},20000);
