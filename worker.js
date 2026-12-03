@@ -3,6 +3,7 @@
 // 2) /sync     → guarda y lee tus datos (datos.json) en tu repositorio PRIVADO de GitHub.
 // 3) /focus    → app Operación Batman: retos de hábitos con amigos (base de datos D1 enlazada como DB).
 // 4) /reventa y /reventa/voz → app Spezial (D1 + Workers AI enlazado como AI para la voz).
+// 5) /tareas   → app Tareas de casa: reparto diario en familia (misma base D1).
 // Variables (Settings → Variables and Secrets): EODHD_TOKEN, SYNC_KEY, GITHUB_TOKEN, DATA_REPO (opcional).
 export default {
   async fetch(request, env, ctx) {
@@ -101,6 +102,11 @@ export default {
         }
         return json({ error: 'Método no permitido' }, 405);
       } catch (e) { return json({ error: 'Error del servidor' }, 500); }
+    }
+
+    if (url.pathname === '/tareas') {
+      try { return await tareas(request, env, url, json); }
+      catch (e) { return json({ error: e.status ? e.message : 'Error del servidor' }, e.status || 500); }
     }
 
     if (url.pathname === '/focus' || url.pathname.startsWith('/focus/')) {
@@ -533,4 +539,52 @@ async function focus(request, env, url, json, ctx) {
     return json({ ok: true });
   }
   throw ferr(404, 'Ruta no encontrada');
+}
+
+
+// ───────────────────────── Tareas de casa ─────────────────────────
+// Cada casa tiene un código; se guarda qué tareas están hechas cada día y cuántas
+// veces se ha vuelto a sortear un día (el reparto en sí lo calcula la app).
+const TAREAS_IDS = ['perros-m', 'perros-t', 'lavadora', 'destender', 'basura', 'banos', 'barrer'];
+let tareasListo = false;
+async function tareas(request, env, url, json) {
+  const db = env.DB;
+  if (!db) throw ferr(500, 'Falta enlazar la base de datos (binding DB) al Worker.');
+  if (!tareasListo) {
+    await db.batch([
+      db.prepare('CREATE TABLE IF NOT EXISTS tareas_hechas (casa TEXT, fecha TEXT, tarea TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+      db.prepare('CREATE TABLE IF NOT EXISTS tareas_sorteo (casa TEXT, fecha TEXT, n INTEGER, PRIMARY KEY (casa, fecha))'),
+    ]);
+    tareasListo = true;
+  }
+  const casaOk = c => /^[A-Za-z0-9]{6,32}$/.test(c || '');
+  const desde = sumaDias(hoyMadrid(), -30);
+  const leer = async casa => {
+    const out = { done: {}, reroll: {} };
+    const h = (await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha >= ?').bind(casa, desde).all()).results;
+    for (const r of h) (out.done[r.fecha] ||= {})[r.tarea] = true;
+    const s = (await db.prepare('SELECT fecha, n FROM tareas_sorteo WHERE casa = ? AND fecha >= ?').bind(casa, desde).all()).results;
+    for (const r of s) out.reroll[r.fecha] = r.n;
+    return out;
+  };
+  if (request.method === 'GET') {
+    const casa = url.searchParams.get('c');
+    if (!casaOk(casa)) throw ferr(400, 'Código de casa no válido');
+    return json(await leer(casa));
+  }
+  if (request.method !== 'POST') throw ferr(405, 'Método no permitido');
+  let b;
+  try { b = JSON.parse(await request.text()); } catch { throw ferr(400, 'Petición no válida'); }
+  if (!b || !casaOk(b.c) || !esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
+  if (b.accion === 'marcar') {
+    if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
+    if (b.hecho) await db.prepare('INSERT OR IGNORE INTO tareas_hechas (casa, fecha, tarea) VALUES (?, ?, ?)').bind(b.c, b.fecha, b.tarea).run();
+    else await db.prepare('DELETE FROM tareas_hechas WHERE casa = ? AND fecha = ? AND tarea = ?').bind(b.c, b.fecha, b.tarea).run();
+  } else if (b.accion === 'sortear') {
+    await db.batch([
+      db.prepare('INSERT INTO tareas_sorteo (casa, fecha, n) VALUES (?, ?, 1) ON CONFLICT (casa, fecha) DO UPDATE SET n = n + 1').bind(b.c, b.fecha),
+      db.prepare('DELETE FROM tareas_hechas WHERE casa = ? AND fecha = ?').bind(b.c, b.fecha),
+    ]);
+  } else throw ferr(400, 'Acción no válida');
+  return json(await leer(b.c));
 }

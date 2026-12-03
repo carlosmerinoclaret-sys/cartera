@@ -57,3 +57,14 @@ Necesitas tres cosas:
 - **Cuándo se actualiza:** solo mientras la app está abierta. Una web app no puede trabajar en segundo plano; la versión nativa (Swift), sí.
 - **Copias de seguridad:** haz una de vez en cuando desde **Ajustes → Copia de seguridad** (se copia un texto que puedes pegar en Notas). Si borras los datos de Safari, se borra la cartera.
 - **Actualizar la app:** cuando haya una versión nueva, sube el `index.html` nuevo al repositorio. La app se actualiza sola.
+
+---
+
+# Tareas de casa (`/tareas/`)
+
+App para repartir cada día las tareas de casa entre Claudia, Carlos, Cris, Mamá y Papá.
+Está en `https://carlosmerinoclaret-sys.github.io/cartera/tareas/`.
+
+- Usa el mismo Worker y la misma base de datos D1 (binding `DB`) que Focus y Spezial. Tras actualizar `worker.js` hay que pegarlo otra vez en Cloudflare y pulsar **Deploy**.
+- Cada uno la abre en su móvil y la añade a la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio).
+- El reparto se calcula en la app a partir de la fecha, así que sale igual en todos los móviles. En la base solo se guarda qué está hecho y si se ha vuelto a sortear un día.

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tareas">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Tareas de casa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style id="css">
+/* VOICE: cálido, casero, claro; para toda la familia
+   IDEA: la puerta de la nevera con imanes de nombre
+   PICTURE: el tablero de hoy, cada tarea con el imán de su persona
+   COLOUR and TYPE: blanco nevera, un color por persona; Baloo 2 + Nunito
+   LAYOUT: fecha y pestañas arriba, tablero, luego próximos días y recuento */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#16181c);--card:light-dark(#fff,#22252b);--ink:light-dark(#1d2026,#eef0f3);--soft:light-dark(#6b7280,#9aa1ab);--line:light-dark(#e4e6ea,#33373e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+h1,h2{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,6vw,44px);font-weight:800}
+h2{font-size:22px;font-weight:800;margin:28px 0 10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.datebar{display:flex;align-items:center;gap:6px}
+.datebar button,.btn{font:inherit;font-weight:800;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
+.sub{color:var(--soft);font-weight:600;margin:4px 0 16px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.tabs a{flex:none;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:800;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px}
+.tabs a.on{border-color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--card))}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.board{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:8px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
+.task{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px}
+.task+.task{border-top:1px dashed var(--line)}
+.chk{flex:none;width:44px;height:44px;border-radius:14px;border:2px solid var(--c);background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff}
+.chk svg{width:22px;height:22px;opacity:0}
+.task.done .chk{background:var(--c)}.task.done .chk svg{opacity:1}
+.task.done .tn{text-decoration:line-through;color:var(--soft)}
+.tn{font-weight:800;font-size:17px}
+.tm{color:var(--soft);font-size:14px}
+.mag{margin-inline-start:auto;flex:none;font-family:"Baloo 2",sans-serif;font-weight:800;color:#fff;background:var(--c);padding:6px 14px;border-radius:12px;transform:rotate(-2deg);box-shadow:0 3px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.hero{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.big{width:64px;height:64px;border-radius:20px;background:var(--c);color:#fff;display:grid;place-items:center;font:800 32px "Baloo 2",sans-serif;transform:rotate(-4deg);flex:none}
+.empty{padding:22px;text-align:center;color:var(--soft);font-weight:600}
+.days{display:grid;gap:8px}
+.day{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.day b{white-space:nowrap}.day span{color:var(--soft)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;font-weight:800}
+.track{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.fill{height:100%;background:var(--c);border-radius:99px;transition:width .4s}
+.num{text-align:right}
+.foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.note{font-size:14px;color:var(--soft)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;max-width:90vw}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"><h1>Tareas de casa</h1><p class="sub">Cargando…</p></div>
+<div class="toast" id="toast" role="status"></div>
+<script id="app">
+{
+const PEOPLE=[
+ {id:'claudia',n:'Claudia',c:'#e0507a'},
+ {id:'carlos',n:'Carlos',c:'#2f7de1'},
+ {id:'cris',n:'Cris',c:'#8e4fe0'},
+ {id:'mama',n:'Mamá',c:'#ef8f1f'},
+ {id:'papa',n:'Papá',c:'#1f9a8a'}];
+const TASKS=[
+ {id:'perros-m',n:'Perros por la mañana',m:'Paseo de mañana'},
+ {id:'perros-t',n:'Perros por la tarde',m:'Paseo de tarde'},
+ {id:'lavadora',n:'Poner lavadora y tender',m:'Poner, esperar y tender'},
+ {id:'destender',n:'Destender',m:'Recoger la ropa seca'},
+ {id:'basura',n:'Basura',m:'Bajar las bolsas'},
+ {id:'banos',n:'Baños',m:'Cada tres días',every:3},
+ {id:'barrer',n:'Barrer y fregar',m:'Suelo de la casa'}];
+const ANCHOR=dayNum(new Date(2026,11,3));
+const SERVER='https://cartera.carlosmerinoclaret.workers.dev';
+const CASA='iWVVwaCPOEEWu20S';
+const LS='tareas-casa';
+let S={done:{},reroll:{}};
+try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&c.done)S=c}catch(e){}
+let offset=0,busy=0;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function dayNum(d){return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
+function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(d,n){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function plan(d){
+ const n=dayNum(d),k=keyOf(d);
+ const tasks=TASKS.filter(t=>!t.every||(((n-ANCHOR)%t.every)+t.every)%t.every===0);
+ const r=rng(n*7919+(S.reroll[k]||0)*104729+13);
+ const ppl=shuffle(PEOPLE,r),ts=shuffle(tasks,r);
+ return ts.map((t,i)=>({t,p:ppl[i%ppl.length]}));
+}
+const isDone=(d,id)=>!!(S.done[keyOf(d)]||{})[id];
+const today=()=>addDays(new Date(),offset);
+function dayLabel(d){
+ const o=dayNum(d)-dayNum(new Date());
+ const base=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'});
+ return o===0?'Hoy':o===1?'Mañana':o===-1?'Ayer':base.charAt(0).toUpperCase()+base.slice(1);
+}
+const tick='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/><\/svg>';
+
+function taskRow(x,d,showMag){
+ const done=isDone(d,x.t.id);
+ return `<div class="task${done?' done':''}" style="--c:${x.p.c}">
+  <button class="chk" data-t="${x.t.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>
+  <div><div class="tn">${esc(x.t.n)}</div><div class="tm">${esc(x.t.m)}</div></div>
+  ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}</div>`;
+}
+
+function weekCounts(){
+ const c={};PEOPLE.forEach(p=>c[p.id]=0);
+ const now=new Date();
+ for(let i=0;i<7;i++){const d=addDays(now,-i);plan(d).forEach(x=>{if(isDone(d,x.t.id))c[x.p.id]++})}
+ return c;
+}
+
+function render(){
+ const who=(location.hash||'').slice(1);
+ const me=PEOPLE.find(p=>p.id===who);
+ const d=today(),pl=plan(d);
+ const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}</a>`).join('')}</nav>`;
+ const top=`<div class="top"><h1>${me?'Tareas de '+esc(me.n):'Tareas de casa'}</h1>
+  <div class="datebar"><button id="prev" aria-label="Día anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Día siguiente">›</button></div></div>
+  <p class="sub">${esc(dayLabel(d))} · ${d.toLocaleDateString('es-ES',{day:'numeric',month:'long'})}${pl.some(x=>x.t.id==='banos')?' · toca baños':''}</p>`;
+ let body='';
+ if(me){
+  const mine=pl.filter(x=>x.p.id===me.id);
+  const left=mine.filter(x=>!isDone(d,x.t.id)).length;
+  body+=`<div class="hero" style="--c:${me.c}"><div class="big">${esc(me.n[0])}</div><div><b>${mine.length?(left?`Te ${left===1?'queda 1 tarea':'quedan '+left+' tareas'}`:'¡Todo hecho!'):'Hoy libras'}</b><div class="tm">${mine.length} asignada${mine.length===1?'':'s'} ${dayLabel(d).toLowerCase()==='hoy'?'hoy':'este día'}</div></div></div>`;
+  body+=`<div class="board">${mine.length?mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
+  body+=`<h2>Próximos días</h2><div class="days">${[1,2,3,4,5,6].map(i=>{const dd=addDays(d,i);const m=plan(dd).filter(x=>x.p.id===me.id);return `<div class="day"><b>${esc(dayLabel(dd))}</b><span>${m.length?m.map(x=>esc(x.t.n)).join(' · '):'Libre'}</span></div>`}).join('')}</div>`;
+ }else{
+  body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
+  const c=weekCounts(),max=Math.max(1,...Object.values(c));
+  body+=`<h2>Hechas en los últimos 7 días</h2><div class="bars">${PEOPLE.map(p=>`<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track"><div class="fill" style="width:${c[p.id]/max*100}%"></div></div><span class="num">${c[p.id]}</span></div>`).join('')}</div>`;
+ }
+ body+=`<div class="foot"><button class="btn" id="reroll">Volver a sortear este día</button><span class="note">El reparto es aleatorio cada día y sale igual en todos los móviles. Los baños tocan cada tres días. La app se abre en la última persona que miraste.</span></div>`;
+ $('#root').innerHTML=tabs+top+body;
+ $('#prev').onclick=()=>{offset--;render()};
+ $('#next').onclick=()=>{offset++;render()};
+ $('#hoy').onclick=()=>{offset=0;render()};
+ $('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];render();send({accion:'sortear',fecha:k})};
+ document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h})});
+ try{localStorage.setItem(LS+'-tab',who)}catch(e){}
+ const on=document.querySelector('.tabs a.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
+
+function keep(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+async function load(){
+ if(busy)return;
+ try{const r=await fetch(SERVER+'/tareas?c='+CASA,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(busy)return;S=j;keep();render()}
+ catch(e){toast('Sin conexión: mostrando lo último guardado')}
+}
+async function send(body){
+ busy++;keep();
+ try{const r=await fetch(SERVER+'/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:CASA,...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'');busy--;if(!busy){S=j;keep();render()}}
+ catch(e){busy--;toast('No se pudo guardar'+(e.message?': '+e.message:'')+'. Inténtalo otra vez.');load()}
+}
+
+if(!location.hash){let t='';try{t=localStorage.getItem(LS+'-tab')||''}catch(e){}if(PEOPLE.some(p=>p.id===t))history.replaceState(null,'','#'+t)}
+window.addEventListener('hashchange',render);
+render();load();
+setInterval(()=>{if(!document.hidden)load()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){offset=0;load()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
