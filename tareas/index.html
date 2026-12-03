@@ -327,14 +327,16 @@ async function post(body){const r=await fetch(SERVER+'/tareas',{method:'POST',he
 function bindAvisos(me){
  const on=$('#avOn'),off=$('#avOff'),pr=$('#avProbar');
  if(on)on.onclick=async()=>{on.disabled=true;try{
-  if(await Notification.requestPermission()!=='granted')throw new Error('No has dado permiso para los avisos.');
+  // Algunos navegadores (p. ej. versiones de Samsung Internet) usan la forma antigua con callback.
+  const perm=await new Promise(res=>{let r;try{r=Notification.requestPermission(res)}catch(e){res(Notification.permission)}if(r&&r.then)r.then(res,()=>res(Notification.permission))});
+  if((perm||Notification.permission)!=='granted')throw new Error(Notification.permission==='denied'?'Los avisos están bloqueados para esta web en el navegador.':'No has dado permiso para los avisos.');
   const reg=await navigator.serviceWorker.ready;
   const {publicKey}=await (await fetch(SERVER+'/tareas/vapid',{cache:'no-store'})).json();
   const raw=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-publicKey.length%4)%4)),c=>c.charCodeAt(0));
   let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
   await post({accion:'avisos',activar:true,persona:me.id,sub:sub.toJSON()});
   try{localStorage.setItem(LS+'-avisos',JSON.stringify({persona:me.id,endpoint:sub.endpoint}))}catch(e){}
-  toast('Avisos activados');}catch(e){toast(e.message||'No se pudieron activar los avisos')}render()};
+  toast('Avisos activados');}catch(e){toast('No se pudieron activar los avisos: '+(e&&(e.message||e.name)||'error desconocido'))}render()};
  if(off)off.onclick=async()=>{try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
   if(sub){await post({accion:'avisos',activar:false,sub:{endpoint:sub.endpoint}});await sub.unsubscribe()}
   localStorage.removeItem(LS+'-avisos');toast('Avisos desactivados')}catch(e){toast(e.message)}render()};
