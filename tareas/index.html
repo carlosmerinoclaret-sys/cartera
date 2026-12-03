@@ -234,12 +234,12 @@ function render(){
   const st=semana();
   body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga entera':'Ahora: '+g.cobra+' % de la paga · le faltan '+g.faltan+' para la entera'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa cobra la paga entera; por debajo, cobra el porcentaje de tareas que haya hecho. Cada uno marca sus tareas desde su sección.</p>`;
  }
- body+=`<div class="foot"><button class="btn" id="reroll">Volver a sortear este día</button><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
+ body+=`<div class="foot"><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
  $('#root').innerHTML=tabs+top+body;
  $('#prev').onclick=()=>{offset--;render()};
  $('#next').onclick=()=>{offset++;render()};
  $('#hoy').onclick=()=>{offset=0;render()};
- $('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k}).then(subirPlan)};
+ if($('#reroll'))$('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k}).then(subirPlan)};
  document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
  bindSwap(me,d);
  bindAvisos(me);
