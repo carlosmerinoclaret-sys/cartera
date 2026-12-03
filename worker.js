@@ -669,7 +669,9 @@ async function tareas(request, env, url, json, ctx) {
   return json(await leer(b.c));
 }
 
-const TAREAS_PAGA = ['carlos', 'cris', 'claudia'];
+const TAREAS_PAGA = ['carlos', 'cris'];
+const TAREAS_EUROS = { carlos: 20, cris: 15 };
+const euros = n => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const TAREAS_UMBRAL = 0.75;
 const TAREAS_INICIO = '2026-12-03'; // la app empezó a usarse este día
 let tareasEsquemaListo = false;
@@ -739,13 +741,13 @@ async function tareasSemana(db, casa, hoy) {
 }
 // Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
 const pagaPct = x => !x.total || x.hechas >= Math.ceil(x.total * TAREAS_UMBRAL) ? 100 : Math.round(x.hechas / x.total * 100);
-function pagaTexto(x) {
+const pagaEuros = (p, x) => TAREAS_EUROS[p] * (!x.total || x.hechas >= Math.ceil(x.total * TAREAS_UMBRAL) ? 1 : x.hechas / x.total);
+function pagaTexto(p, x) {
   const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
-  const faltan = necesita - x.hechas;
-  if (faltan <= 0) return 'La paga entera de esta semana ya está asegurada.';
-  const max = Math.round((x.total - x.perdidas) / x.total * 100);
-  if (x.total - x.perdidas < necesita) return `Ya no llegas a la paga entera: como mucho cobrarás el ${max} %.`;
-  return `Para la paga entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'} esta semana (ahora cobrarías el ${pagaPct(x)} %).`;
+  const faltan = necesita - x.hechas, total = euros(TAREAS_EUROS[p]);
+  if (faltan <= 0) return `La paga entera de esta semana (${total}) ya está asegurada.`;
+  if (x.total - x.perdidas < necesita) return `Ya no llegas a la paga entera: como mucho cobrarás ${euros(TAREAS_EUROS[p] * (x.total - x.perdidas) / x.total)} de ${total}.`;
+  return `Ahora cobrarías ${euros(pagaEuros(p, x))} de ${total}; para la entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'}.`;
 }
 
 async function tareasCron(env) {
@@ -768,8 +770,8 @@ async function tareasCron(env) {
           const x = { ...st[p], perdidas: st[p].perdidas + ts.length };
           const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
           txt += x.total - x.perdidas < necesita && st[p].total - st[p].perdidas >= necesita
-            ? ` Si no la haces, ya no llegas a la paga entera (como mucho, el ${Math.round((x.total - x.perdidas) / x.total * 100)} %).`
-            : ' ' + pagaTexto(st[p]);
+            ? ` Si no la haces, ya no llegas a la paga entera: como mucho cobrarías ${euros(TAREAS_EUROS[p] * (x.total - x.perdidas) / x.total)} de ${euros(TAREAS_EUROS[p])}.`
+            : ' ' + pagaTexto(p, st[p]);
         }
         await tareasPush(db, casa, { solo: p }, txt);
       }
@@ -777,7 +779,7 @@ async function tareasCron(env) {
     if (resumen) {
       const partes = Object.entries(st).map(([p, x]) => {
         const pct = x.total ? Math.round(x.hechas / x.total * 100) : 100;
-        const paga = TAREAS_PAGA.includes(p) ? (pagaPct(x) === 100 ? ' ✅ paga entera' : ` 💸 ${pagaPct(x)} % de la paga`) : '';
+        const paga = TAREAS_PAGA.includes(p) ? (pagaPct(x) === 100 ? ` ✅ paga entera (${euros(TAREAS_EUROS[p])})` : ` 💸 ${euros(pagaEuros(p, x))} de ${euros(TAREAS_EUROS[p])}`) : '';
         return `${TAREAS_NOMBRES[p]} ${pct} %${paga}`;
       });
       if (partes.length) await tareasPush(db, casa, { menos: '' }, 'Resumen de la semana: ' + partes.join(' · '));
