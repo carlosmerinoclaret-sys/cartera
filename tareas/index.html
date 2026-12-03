@@ -63,6 +63,7 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .ok{background:var(--c)!important;color:#fff!important;border-color:var(--c)!important}
 .av{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .av p{margin:0;flex:1 1 220px;font-size:15px}
+.big.sm{width:40px;height:40px;font-size:20px;border-radius:12px;flex:none}
 .who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
 .who button{font:800 20px "Baloo 2",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 10px;border-radius:20px;border:2px solid var(--c);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
 .who .big{width:56px;height:56px;font-size:28px}
@@ -117,7 +118,7 @@ try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&c.done)S=c}catch(
 let offset=0,busy=0,sw=null;
 let YO='';try{YO=localStorage.getItem(LS+'-yo')||''}catch(e){}
 if(!PEOPLE.some(p=>p.id===YO))YO='';
-function norm(){S.done=S.done||{};S.reroll=S.reroll||{};S.asig=S.asig||{};S.cambios=(S.cambios||[]).filter(c=>P(c.de)&&P(c.para)&&T(c.t1)&&T(c.t2))}
+function norm(){S.plan=S.plan||{};S.pagas=S.pagas||[];S.done=S.done||{};S.reroll=S.reroll||{};S.asig=S.asig||{};S.cambios=(S.cambios||[]).filter(c=>P(c.de)&&P(c.para)&&T(c.t1)&&T(c.t2))}
 norm();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -169,10 +170,19 @@ function basePlan(d){
  const res={out,carga:{...carga}};
  memo.set(sig,res);return res;
 }
+// Hoy y los días pasados usan el reparto ya fijado en el servidor, aunque luego cambien las reglas.
+function fijado(d){
+ const m=(S.plan||{})[keyOf(d)];
+ if(!m||dayNum(d)>dayNum(new Date()))return null;
+ const out=TASKS.filter(t=>m[t.id]&&P(m[t.id])).map(t=>({t,p:P(m[t.id])}));
+ return out.length?out:null;
+}
 function plan(d){
  const k=keyOf(d),ov=(S.asig||{})[k]||{};
- return basePlan(d).out.map(x=>{const o=PEOPLE.find(p=>p.id===ov[x.t.id]);return {t:x.t,p:o||x.p,sw:!!o}});
+ return (fijado(d)||basePlan(d).out).map(x=>{const o=PEOPLE.find(p=>p.id===ov[x.t.id]);return {t:x.t,p:o||x.p,sw:!!o}});
 }
+// Solo se marca lo de hoy, y lo de ayer hasta las 12:00.
+function seMarca(d){const o=dayNum(new Date())-dayNum(d);return o===0||(o===1&&new Date().getHours()<12)}
 function kDate(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
 const kLabel=k=>dayLabel(kDate(k)).toLowerCase();
 const isDone=(d,id)=>!!(S.done[keyOf(d)]||{})[id];
@@ -185,7 +195,7 @@ function dayLabel(d){
 const tick='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/><\/svg>';
 
 function taskRow(x,d,showMag){
- const done=isDone(d,x.t.id),mia=x.p.id===YO;
+ const done=isDone(d,x.t.id),mia=x.p.id===YO&&seMarca(d);
  const canSw=!showMag&&mia&&!done&&dayNum(d)>=dayNum(new Date());
  return `<div class="task${done?' done':''}" style="--c:${x.p.c}">
   ${!mia?`<span class="chk ro" aria-label="${done?'Hecha':'Pendiente'}">${tick}</span>`:`<button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>`}
@@ -226,7 +236,8 @@ function render(){
  const who=(location.hash||'').slice(1);
  const me=PEOPLE.find(p=>p.id===who);
  const d=today(),pl=plan(d);
- const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
+ if(who==='pagas'){pagasView();return}
+ const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a><a href="#pagas">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
  const top=`<div class="top"><h1>${me?'Tareas de '+esc(me.n):'Tareas de casa'}</h1>
   <div class="datebar"><button id="prev" aria-label="Día anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Día siguiente">›</button></div></div>
   <p class="sub">${esc(dayLabel(d))} · ${d.toLocaleDateString('es-ES',{day:'numeric',month:'long'})}${pl.some(x=>x.t.id==='banos')?' · toca baños':''}</p>`;
@@ -330,12 +341,34 @@ function bindAvisos(me){
  if(pr)pr.onclick=async()=>{try{const m=avMem();const r=await post({accion:'probar',endpoint:m&&m.endpoint});toast(r.ok?'Aviso enviado: debería llegarte ahora':'No se pudo enviar el aviso')}catch(e){toast(e.message)}};
 }
 
+function pagasView(){
+ const tabs=`<nav class="tabs"><a href="#">Todos</a><a href="#pagas" class="on">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
+ const padre=YO==='mama'||YO==='papa';
+ const sem={};for(const r of S.pagas)(sem[r.semana]=sem[r.semana]||[]).push(r);
+ const keys=Object.keys(sem).sort().reverse();
+ const pend=S.pagas.filter(r=>!r.enCurso&&!r.pagada&&r.euros>0).reduce((a,r)=>a+r.euros,0);
+ let h=`${tabs}<h1>Pagas</h1><p class="sub">Del 75 % para arriba, paga entera; por debajo, la parte proporcional.${pend?` Pendiente de pagar: <b style="white-space:nowrap">${eur(pend)}</b>.`:''}</p>`;
+ if(!keys.length)h+='<div class="empty">Aún no hay semanas.</div>';
+ for(const k of keys){
+  const l=kDate(k),dom=addDays(l,6);
+  const enc=sem[k][0].enCurso;
+  h+=`<h2>Semana del ${l.getDate()} ${l.toLocaleDateString('es-ES',{month:'short'})} al ${dom.getDate()} ${dom.toLocaleDateString('es-ES',{month:'short'})}${enc?' · en curso':''}</h2><div class="board">`;
+  for(const r of sem[k]){const p=P(r.persona);if(!p)continue;const pct=r.total?Math.round(r.hechas/r.total*100):0;
+   h+=`<div class="task" style="--c:${p.c}"><span class="big sm">${esc(p.n[0])}</span><div><div class="tn">${esc(p.n)} · ${eur(r.euros)} de ${eur(EUROS[r.persona])}</div><div class="tm">${r.hechas} de ${r.total} tareas (${pct} %)${enc?' · aún puede cambiar':''}</div></div>
+   ${enc?'':r.pagada?`<span class="mag" style="--c:${p.c}">Pagada</span>${padre?`<button class="link" data-pg="${k}|${r.persona}|0">Deshacer</button>`:''}`:(padre&&r.euros>0?`<button class="swb" data-pg="${k}|${r.persona}|1">Marcar pagada</button>`:`<span class="tm">${r.euros>0?'Sin pagar':'—'}</span>`)}</div>`}
+  h+='</div>';
+ }
+ if(!padre)h+='<p class="tm">Mamá y papá marcan aquí cada paga cuando la dan.</p>';
+ $('#root').innerHTML=h;
+ document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{const [semana,persona,v]=b.dataset.pg.split('|');const r=S.pagas.find(x=>x.semana===semana&&x.persona===persona);if(r)r.pagada=v==='1'?new Date().toISOString():null;pagasView();send({accion:'pagar',semana,persona,pagada:v==='1'})});
+}
+
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
 
 function keep(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function subirPlan(){
- const now=new Date(),lunes=addDays(now,-((now.getDay()+6)%7)),dias={};
- for(let i=0;i<14;i++){const d=addDays(lunes,i),m={};for(const x of basePlan(d).out)m[x.t.id]=x.p.id;dias[keyOf(d)]=m}
+ const now=new Date(),dias={};
+ for(let i=0;i<14;i++){const d=addDays(now,i),m={};for(const x of basePlan(d).out)m[x.t.id]=x.p.id;dias[keyOf(d)]=m}
  const js=JSON.stringify(dias);let prev='';try{prev=localStorage.getItem(LS+'-plan')||''}catch(e){}
  if(prev===js)return;
  try{const r=await fetch(SERVER+'/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:CASA,accion:'plan',dias})});if(r.ok)try{localStorage.setItem(LS+'-plan',js)}catch(e){}}catch(e){}
