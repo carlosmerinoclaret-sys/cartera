@@ -125,6 +125,10 @@ export default {
     headers.set('Cache-Control', 'no-store');
     return new Response(upstream.body, { status: upstream.status, headers });
   },
+  // Avisos programados de Tareas de casa (cron en UTC; se comprueba la hora de Madrid).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tareasCron(env).catch(() => {}));
+  },
 };
 
 // ───────────────────────── Focus ─────────────────────────
@@ -558,21 +562,10 @@ async function vapidClaves(db) {
   await db.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(v)).run();
   return JSON.parse((await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first()).v);
 }
-let tareasListo = false;
 async function tareas(request, env, url, json, ctx) {
   const db = env.DB;
   if (!db) throw ferr(500, 'Falta enlazar la base de datos (binding DB) al Worker.');
-  if (!tareasListo) {
-    await db.batch([
-      db.prepare('CREATE TABLE IF NOT EXISTS tareas_hechas (casa TEXT, fecha TEXT, tarea TEXT, PRIMARY KEY (casa, fecha, tarea))'),
-      db.prepare('CREATE TABLE IF NOT EXISTS tareas_sorteo (casa TEXT, fecha TEXT, n INTEGER, PRIMARY KEY (casa, fecha))'),
-      db.prepare('CREATE TABLE IF NOT EXISTS tareas_asig (casa TEXT, fecha TEXT, tarea TEXT, persona TEXT, PRIMARY KEY (casa, fecha, tarea))'),
-      db.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)'),
-      db.prepare('CREATE TABLE IF NOT EXISTS tareas_subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))'),
-      db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
-    ]);
-    tareasListo = true;
-  }
+  await tareasEsquema(db);
   const casaOk = c => /^[A-Za-z0-9]{6,32}$/.test(c || '');
   const desde = sumaDias(hoyMadrid(), -30);
   const leer = async casa => {
@@ -587,29 +580,10 @@ async function tareas(request, env, url, json, ctx) {
     out.cambios = (await db.prepare("SELECT id, de, para, f1, t1, f2, t2 FROM tareas_cambios WHERE casa = ? AND estado = 'pendiente' ORDER BY creado").bind(casa).all()).results;
     return out;
   };
-  // Avisa a los móviles de la casa (menos a los de quien lo ha hecho). Las suscripciones caducadas se borran.
   const avisar = (casa, menos, cuerpo, soloEndpoint = null) => {
-    const trabajo = (async () => {
-      try {
-        const subs = soloEndpoint
-          ? (await db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, soloEndpoint).all()).results
-          : (await db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND persona != ?').bind(casa, menos).all()).results;
-        if (!subs.length) return 0;
-        const v = await vapidClaves(db);
-        const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now(), url: './' });
-        let ok = 0;
-        await Promise.all(subs.map(async s => {
-          try {
-            const st = await enviarPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, v);
-            if (st >= 200 && st < 300) ok++;
-            if (st === 404 || st === 410) await db.prepare('DELETE FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, s.endpoint).run();
-          } catch {}
-        }));
-        return ok;
-      } catch { return 0; }
-    })();
-    ctx?.waitUntil(trabajo);
-    return trabajo;
+    const t = tareasPush(db, casa, soloEndpoint ? { endpoint: soloEndpoint } : { menos }, cuerpo);
+    ctx?.waitUntil(t);
+    return t;
   };
   if (request.method === 'GET' && url.pathname === '/tareas/vapid') return json({ publicKey: (await vapidClaves(db)).publicKey });
   if (request.method === 'GET') {
@@ -638,12 +612,24 @@ async function tareas(request, env, url, json, ctx) {
     const n = await avisar(b.c, '', 'Así te llegarán los avisos cuando alguien termine su tarea.', String(b.endpoint || ''));
     return json({ ok: n > 0 });
   }
+  if (b.accion === 'plan') {
+    const dias = b.dias && typeof b.dias === 'object' ? Object.entries(b.dias).slice(0, 21) : [];
+    const ops = [];
+    for (const [f, m] of dias) {
+      fecha(f);
+      ops.push(db.prepare('DELETE FROM tareas_plan WHERE casa = ? AND fecha = ?').bind(b.c, f));
+      for (const [t, p] of Object.entries(m || {})) ops.push(db.prepare('INSERT INTO tareas_plan (casa, fecha, tarea, persona) VALUES (?, ?, ?, ?)').bind(b.c, f, tarea(t), persona(p)));
+    }
+    if (ops.length) await db.batch(ops);
+    return json({ ok: true });
+  }
   if (b.accion === 'proponer') {
     const de = persona(b.de), para = persona(b.para);
     if (de === para) throw ferr(400, 'Elige a otra persona');
     const id = aleatorio(10, 'abcdefghijkmnpqrstuvwxyz23456789');
     await db.prepare("INSERT INTO tareas_cambios (casa, id, de, para, f1, t1, f2, t2, estado, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?)")
       .bind(b.c, id, de, para, fecha(b.f1), tarea(b.t1), fecha(b.f2), tarea(b.t2), new Date().toISOString()).run();
+    ctx?.waitUntil(tareasPush(db, b.c, { solo: para }, `${TAREAS_NOMBRES[de]} te propone un cambio: tú haces ${TAREAS_TEXTO[b.t1]} (${diaTexto(b.f1)}) y ${TAREAS_NOMBRES[de]} hace ${TAREAS_TEXTO[b.t2]} (${diaTexto(b.f2)}). Entra para aceptarlo o rechazarlo.`));
     return json(await leer(b.c));
   }
   if (b.accion === 'responder' || b.accion === 'cancelar') {
@@ -656,8 +642,10 @@ async function tareas(request, env, url, json, ctx) {
         db.prepare(up).bind(b.c, cm.f2, cm.t2, cm.de),
         db.prepare("UPDATE tareas_cambios SET estado = 'aceptado' WHERE casa = ? AND id = ?").bind(b.c, cm.id),
       ]);
+      ctx?.waitUntil(tareasPush(db, b.c, { solo: cm.de }, `${TAREAS_NOMBRES[cm.para]} ha aceptado el cambio: ahora tú haces ${TAREAS_TEXTO[cm.t2]} (${diaTexto(cm.f2)}).`));
     } else {
       await db.prepare('UPDATE tareas_cambios SET estado = ? WHERE casa = ? AND id = ?').bind(b.accion === 'cancelar' ? 'cancelado' : 'rechazado', b.c, cm.id).run();
+      if (b.accion !== 'cancelar') ctx?.waitUntil(tareasPush(db, b.c, { solo: cm.de }, `${TAREAS_NOMBRES[cm.para]} ha rechazado el cambio de ${TAREAS_TEXTO[cm.t1]}.`));
     }
     return json(await leer(b.c));
   }
@@ -679,4 +667,114 @@ async function tareas(request, env, url, json, ctx) {
     ]);
   } else throw ferr(400, 'Acción no válida');
   return json(await leer(b.c));
+}
+
+const TAREAS_PAGA = ['carlos', 'cris', 'claudia'];
+const TAREAS_UMBRAL = 0.75;
+const TAREAS_INICIO = '2026-12-03'; // la app empezó a usarse este día
+let tareasEsquemaListo = false;
+async function tareasEsquema(db) {
+  if (tareasEsquemaListo) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_hechas (casa TEXT, fecha TEXT, tarea TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_sorteo (casa TEXT, fecha TEXT, n INTEGER, PRIMARY KEY (casa, fecha))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_asig (casa TEXT, fecha TEXT, tarea TEXT, persona TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_plan (casa TEXT, fecha TEXT, tarea TEXT, persona TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
+  ]);
+  tareasEsquemaListo = true;
+}
+const diaTexto = f => {
+  const hoy = hoyMadrid();
+  if (f === hoy) return 'hoy';
+  if (f === sumaDias(hoy, 1)) return 'mañana';
+  return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(f + 'T12:00:00Z'));
+};
+const listaTexto = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+
+// filtro: { menos: persona } | { solo: persona } | { endpoint }
+async function tareasPush(db, casa, filtro, cuerpo) {
+  try {
+    let st;
+    if (filtro.endpoint) st = db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, filtro.endpoint);
+    else if (filtro.solo) st = db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND persona = ?').bind(casa, filtro.solo);
+    else st = db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND persona != ?').bind(casa, filtro.menos || '');
+    const subs = (await st.all()).results;
+    if (!subs.length) return 0;
+    const v = await vapidClaves(db);
+    const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now() + Math.random(), url: './' });
+    let ok = 0;
+    await Promise.all(subs.map(async s => {
+      try {
+        const r = await enviarPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, v);
+        if (r >= 200 && r < 300) ok++;
+        if (r === 404 || r === 410) await db.prepare('DELETE FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, s.endpoint).run();
+      } catch {}
+    }));
+    return ok;
+  } catch { return 0; }
+}
+
+// Cuentas de la semana (lunes a domingo) de cada persona: asignadas, hechas y perdidas (días ya pasados sin hacer).
+async function tareasSemana(db, casa, hoy) {
+  const dow = new Date(hoy + 'T12:00:00Z').getUTCDay();
+  const lunes = sumaDias(hoy, -((dow + 6) % 7)), domingo = sumaDias(lunes, 6);
+  const plan = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
+  const asig = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
+  const hechas = new Set((await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results.map(r => r.fecha + '|' + r.tarea));
+  const ov = new Map(asig.map(r => [r.fecha + '|' + r.tarea, r.persona]));
+  const st = {}, hoyPend = {};
+  for (const r of plan) {
+    if (r.fecha < TAREAS_INICIO) continue;
+    const k = r.fecha + '|' + r.tarea, p = ov.get(k) || r.persona;
+    const x = st[p] ||= { total: 0, hechas: 0, perdidas: 0 };
+    x.total++;
+    if (hechas.has(k)) x.hechas++;
+    else if (r.fecha < hoy) x.perdidas++;
+    else if (r.fecha === hoy) (hoyPend[p] ||= []).push(r.tarea);
+  }
+  return { st, hoyPend };
+}
+function pagaTexto(x) {
+  const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
+  if (x.total - x.perdidas < necesita) return 'Esta semana ya no llegas a la paga.';
+  const faltan = necesita - x.hechas;
+  return faltan <= 0 ? 'La paga de esta semana ya está asegurada.' : `Para la paga te faltan ${faltan} tarea${faltan === 1 ? '' : 's'} esta semana.`;
+}
+
+async function tareasCron(env) {
+  const db = env.DB;
+  if (!db) return;
+  await tareasEsquema(db);
+  const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const [hh, mm] = ahora.split(':').map(Number);
+  const hoy = hoyMadrid();
+  const domingo = new Date(hoy + 'T12:00:00Z').getUTCDay() === 0;
+  const recordatorio = hh === 21 && mm < 30, resumen = domingo && hh === 22 && mm >= 30;
+  if (!recordatorio && !resumen) return;
+  const casas = (await db.prepare('SELECT DISTINCT casa FROM tareas_subs').all()).results.map(r => r.casa);
+  for (const casa of casas) {
+    const { st, hoyPend } = await tareasSemana(db, casa, hoy);
+    if (recordatorio) {
+      for (const [p, ts] of Object.entries(hoyPend)) {
+        let txt = `Te falta hacer hoy: ${listaTexto(ts.map(t => TAREAS_TEXTO[t]))}.`;
+        if (TAREAS_PAGA.includes(p) && st[p]) {
+          const x = { ...st[p], perdidas: st[p].perdidas + ts.length };
+          const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
+          txt += x.total - x.perdidas < necesita ? ' Si no la haces, esta semana te quedas sin paga.' : ' ' + pagaTexto(st[p]);
+        }
+        await tareasPush(db, casa, { solo: p }, txt);
+      }
+    }
+    if (resumen) {
+      const partes = Object.entries(st).map(([p, x]) => {
+        const pct = x.total ? Math.round(x.hechas / x.total * 100) : 100;
+        const paga = TAREAS_PAGA.includes(p) ? (x.hechas >= Math.ceil(x.total * TAREAS_UMBRAL) ? ' ✅ paga' : ' ❌ sin paga') : '';
+        return `${TAREAS_NOMBRES[p]} ${pct} %${paga}`;
+      });
+      if (partes.length) await tareasPush(db, casa, { menos: '' }, 'Resumen de la semana: ' + partes.join(' · '));
+    }
+  }
 }

@@ -67,8 +67,14 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .day{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .day b{white-space:nowrap}.day span{color:var(--soft)}
 .bars{display:grid;gap:10px}
-.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;font-weight:800}
-.track{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-weight:800}
+.track{position:relative;height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.goal{position:absolute;left:75%;top:0;bottom:0;width:3px;background:var(--ink);opacity:.55;z-index:1}
+.pl{margin:-6px 0 4px 6.2em;font-size:13px}
+.paga{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.ph{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}.ph span{font-weight:800;white-space:nowrap}
+.track.big{height:18px;width:100%;display:block}
+.paga p{margin:8px 0 0;font-size:15px}.paga p.bad{color:#d1344b;font-weight:700}
 .fill{height:100%;background:var(--c);border-radius:99px;transition:width .4s}
 .num{text-align:right}
 .foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
@@ -117,18 +123,17 @@ function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(see
 function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 // Reglas de cada uno (dow: 0 domingo … 6 sábado).
-// Papá trabaja todos los días: solo tareas cortas al volver, perros solo viernes tarde y domingo mañana, máximo 1 al día.
-// Carlos entrena martes, jueves y viernes por la tarde, trabaja los sábados y juega los domingos: sin perros de tarde los días de entreno; el sábado, solo una tarea ligera; el domingo, como mucho dos y nada pesado.
+// Papá trabaja todos los días: entre semana nada; el fin de semana hasta 2 tareas sencillas (basura, destender, lavadora o perros).
+// Carlos entrena martes, jueves y viernes por la tarde, trabaja los sábados y juega los domingos por la mañana: sin perros de tarde los días de entreno; el sábado, solo una tarea ligera; el domingo, como mucho dos, nada pesado y sin perros por la mañana.
 function puede(p,t,dow,cuenta){
  if(p.id==='papa'){
-  if(cuenta>=1)return false;
-  if(t.id==='perros-t')return dow===5;
-  if(t.id==='perros-m')return dow===0;
-  return t.id==='basura'||t.id==='destender';
+  if(dow>=1&&dow<=5)return false;
+  if(cuenta>=2)return false;
+  return ['basura','destender','lavadora','perros-m','perros-t'].includes(t.id);
  }
  if(p.id==='carlos'){
   if(dow===6)return cuenta<1&&t.pt<=1;
-  if(dow===0&&(cuenta>=2||t.pt>2))return false;
+  if(dow===0&&(cuenta>=2||t.pt>2||t.id==='perros-m'))return false;
   if(t.id==='perros-t'&&(dow===2||dow===4||dow===5))return false;
  }
  return true;
@@ -182,11 +187,23 @@ function taskRow(x,d,showMag){
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
 
-function weekCounts(){
- const c={};PEOPLE.forEach(p=>c[p.id]=0);
- const now=new Date();
- for(let i=0;i<7;i++){const d=addDays(now,-i);plan(d).forEach(x=>{if(isDone(d,x.t.id))c[x.p.id]++})}
- return c;
+const PAGA=['carlos','cris'],UMBRAL=.75,INICIO=dayNum(new Date(2026,11,3)); // la app empezó el 3 de diciembre
+function semana(){
+ const now=new Date(),hoy=dayNum(now),lunes=addDays(now,-((now.getDay()+6)%7));
+ const st={};PEOPLE.forEach(p=>st[p.id]={total:0,hechas:0,perdidas:0});
+ for(let i=0;i<7;i++){const d=addDays(lunes,i);if(dayNum(d)<INICIO)continue;for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
+ return st;
+}
+function paga(x){
+ const nec=Math.ceil(x.total*UMBRAL),faltan=Math.max(0,nec-x.hechas),imposible=x.total-x.perdidas<nec;
+ return {nec,faltan,imposible,ok:x.hechas>=nec,pct:x.total?Math.round(x.hechas/x.total*100):0};
+}
+function pagaCard(me){
+ const x=semana()[me.id],g=paga(x),pg=PAGA.includes(me.id);
+ const t=pg?(g.ok?'Paga asegurada esta semana.':g.imposible?'Esta semana ya no llegas a la paga.':`Para la paga te ${g.faltan===1?'falta 1 tarea':'faltan '+g.faltan+' tareas'} esta semana.`):'Tus tareas de esta semana.';
+ return `<div class="paga" style="--c:${me.c}"><div class="ph"><b>${pg?'Paga de la semana':'Esta semana'}</b><span>${x.hechas} de ${x.total} · ${g.pct} %</span></div>
+  <div class="track big">${pg?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div>
+  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Hace falta hacer al menos el 75 % de tus tareas, de lunes a domingo.':''}</p></div>`;
 }
 
 function render(){
@@ -202,6 +219,7 @@ function render(){
   const mine=pl.filter(x=>x.p.id===me.id);
   const left=mine.filter(x=>!isDone(d,x.t.id)).length;
   body+=`<div class="hero" style="--c:${me.c}"><div class="big">${esc(me.n[0])}</div><div><b>${mine.length?(left?`Te ${left===1?'queda 1 tarea':'quedan '+left+' tareas'}`:'¡Todo hecho!'):'Hoy libras'}</b><div class="tm">${mine.length} asignada${mine.length===1?'':'s'} ${dayLabel(d).toLowerCase()==='hoy'?'hoy':'este día'}</div></div></div>`;
+  body+=pagaCard(me);
   body+=reqs(me);
   body+=`<div class="board">${mine.length?mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
   body+=panel(me,d);
@@ -210,15 +228,15 @@ function render(){
  }else{
   body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
   if(S.cambios.length)body+=`<h2>Cambios pendientes</h2>${S.cambios.map(c=>`<div class="req" style="--c:${P(c.para).c}"><p><b>${esc(P(c.de).n)}</b> propone a <b>${esc(P(c.para).n)}</b> cambiar ${esc(T(c.t1).n)} (${esc(kLabel(c.f1))}) por ${esc(T(c.t2).n)} (${esc(kLabel(c.f2))}).</p></div>`).join('')}`;
-  const c=weekCounts(),max=Math.max(1,...Object.values(c));
-  body+=`<h2>Hechas en los últimos 7 días</h2><div class="bars">${PEOPLE.map(p=>`<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track"><div class="fill" style="width:${c[p.id]/max*100}%"></div></div><span class="num">${c[p.id]}</span></div>`).join('')}</div>`;
+  const st=semana();
+  body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga asegurada':g.imposible?'Sin paga esta semana':'Le faltan '+g.faltan+' para la paga'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa, cobra la paga.</p>`;
  }
- body+=`<div class="foot"><button class="btn" id="reroll">Volver a sortear este día</button><span class="note">El reparto es aleatorio pero justo: se tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas cortas, y perros el viernes por la tarde o el domingo por la mañana. Carlos no saca a los perros por la tarde los días de entreno el sábado solo tiene una tarea ligera y el domingo, como mucho dos y nada pesado. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona la acepta desde la suya.</span></div>`;
+ body+=`<div class="foot"><button class="btn" id="reroll">Volver a sortear este día</button><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
  $('#root').innerHTML=tabs+top+body;
  $('#prev').onclick=()=>{offset--;render()};
  $('#next').onclick=()=>{offset++;render()};
  $('#hoy').onclick=()=>{offset=0;render()};
- $('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k})};
+ $('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k}).then(subirPlan)};
  document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
  bindSwap(me,d);
  bindAvisos(me);
@@ -296,9 +314,16 @@ function bindAvisos(me){
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
 
 function keep(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+async function subirPlan(){
+ const now=new Date(),lunes=addDays(now,-((now.getDay()+6)%7)),dias={};
+ for(let i=0;i<14;i++){const d=addDays(lunes,i),m={};for(const x of basePlan(d).out)m[x.t.id]=x.p.id;dias[keyOf(d)]=m}
+ const js=JSON.stringify(dias);let prev='';try{prev=localStorage.getItem(LS+'-plan')||''}catch(e){}
+ if(prev===js)return;
+ try{const r=await fetch(SERVER+'/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:CASA,accion:'plan',dias})});if(r.ok)try{localStorage.setItem(LS+'-plan',js)}catch(e){}}catch(e){}
+}
 async function load(){
  if(busy)return;
- try{const r=await fetch(SERVER+'/tareas?c='+CASA,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(busy)return;S=j;norm();keep();render()}
+ try{const r=await fetch(SERVER+'/tareas?c='+CASA,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(busy)return;S=j;norm();keep();render();subirPlan()}
  catch(e){toast('Sin conexión: mostrando lo último guardado')}
 }
 async function send(body){
