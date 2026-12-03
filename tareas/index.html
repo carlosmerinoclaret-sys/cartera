@@ -40,6 +40,7 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .task+.task{border-top:1px dashed var(--line)}
 .chk{flex:none;width:44px;height:44px;border-radius:14px;border:2px solid var(--c);background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff}
 .chk svg{width:22px;height:22px;opacity:0}
+.chk.ro{cursor:default}
 .task.done .chk{background:var(--c)}.task.done .chk svg{opacity:1}
 .task.done .tn{text-decoration:line-through;color:var(--soft)}
 .tn{font-weight:800;font-size:17px}
@@ -182,7 +183,7 @@ function taskRow(x,d,showMag){
  const done=isDone(d,x.t.id);
  const canSw=!showMag&&!done&&dayNum(d)>=dayNum(new Date());
  return `<div class="task${done?' done':''}" style="--c:${x.p.c}">
-  <button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>
+  ${showMag?`<span class="chk ro" aria-label="${done?'Hecha':'Pendiente'}">${tick}</span>`:`<button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>`}
   <div><div class="tn">${esc(x.t.n)}</div><div class="tm">${x.sw?'Cambiada · ':''}${esc(x.t.m)}</div></div>
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
@@ -194,16 +195,18 @@ function semana(){
  for(let i=0;i<7;i++){const d=addDays(lunes,i);if(dayNum(d)<INICIO)continue;for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
  return st;
 }
+// Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
 function paga(x){
  const nec=Math.ceil(x.total*UMBRAL),faltan=Math.max(0,nec-x.hechas),imposible=x.total-x.perdidas<nec;
- return {nec,faltan,imposible,ok:x.hechas>=nec,pct:x.total?Math.round(x.hechas/x.total*100):0};
+ const pct=x.total?Math.round(x.hechas/x.total*100):0,ok=!x.total||x.hechas>=nec;
+ return {nec,faltan,imposible,ok,pct,cobra:ok?100:pct,max:x.total?Math.round((x.total-x.perdidas)/x.total*100):100};
 }
 function pagaCard(me){
  const x=semana()[me.id],g=paga(x),pg=PAGA.includes(me.id);
- const t=pg?(g.ok?'Paga asegurada esta semana.':g.imposible?'Esta semana ya no llegas a la paga.':`Para la paga te ${g.faltan===1?'falta 1 tarea':'faltan '+g.faltan+' tareas'} esta semana.`):'Tus tareas de esta semana.';
+ const t=pg?(g.ok?'Paga entera asegurada esta semana.':g.imposible?`Ya no llegas a la paga entera: como mucho cobrarás el ${g.max} %.`:`Para la paga entera te ${g.faltan===1?'falta 1 tarea':'faltan '+g.faltan+' tareas'}. Ahora mismo cobrarías el ${g.cobra} %.`):'Tus tareas de esta semana.';
  return `<div class="paga" style="--c:${me.c}"><div class="ph"><b>${pg?'Paga de la semana':'Esta semana'}</b><span>${x.hechas} de ${x.total} · ${g.pct} %</span></div>
   <div class="track big">${pg?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div>
-  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Hace falta hacer al menos el 75 % de tus tareas, de lunes a domingo.':''}</p></div>`;
+  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de lunes a domingo) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
 }
 
 function render(){
@@ -229,7 +232,7 @@ function render(){
   body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
   if(S.cambios.length)body+=`<h2>Cambios pendientes</h2>${S.cambios.map(c=>`<div class="req" style="--c:${P(c.para).c}"><p><b>${esc(P(c.de).n)}</b> propone a <b>${esc(P(c.para).n)}</b> cambiar ${esc(T(c.t1).n)} (${esc(kLabel(c.f1))}) por ${esc(T(c.t2).n)} (${esc(kLabel(c.f2))}).</p></div>`).join('')}`;
   const st=semana();
-  body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga asegurada':g.imposible?'Sin paga esta semana':'Le faltan '+g.faltan+' para la paga'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa, cobra la paga.</p>`;
+  body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga entera':'Ahora: '+g.cobra+' % de la paga · le faltan '+g.faltan+' para la entera'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa cobra la paga entera; por debajo, cobra el porcentaje de tareas que haya hecho. Cada uno marca sus tareas desde su sección.</p>`;
  }
  body+=`<div class="foot"><button class="btn" id="reroll">Volver a sortear este día</button><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 21:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
  $('#root').innerHTML=tabs+top+body;

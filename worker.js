@@ -737,11 +737,15 @@ async function tareasSemana(db, casa, hoy) {
   }
   return { st, hoyPend };
 }
+// Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
+const pagaPct = x => !x.total || x.hechas >= Math.ceil(x.total * TAREAS_UMBRAL) ? 100 : Math.round(x.hechas / x.total * 100);
 function pagaTexto(x) {
   const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
-  if (x.total - x.perdidas < necesita) return 'Esta semana ya no llegas a la paga.';
   const faltan = necesita - x.hechas;
-  return faltan <= 0 ? 'La paga de esta semana ya está asegurada.' : `Para la paga te faltan ${faltan} tarea${faltan === 1 ? '' : 's'} esta semana.`;
+  if (faltan <= 0) return 'La paga entera de esta semana ya está asegurada.';
+  const max = Math.round((x.total - x.perdidas) / x.total * 100);
+  if (x.total - x.perdidas < necesita) return `Ya no llegas a la paga entera: como mucho cobrarás el ${max} %.`;
+  return `Para la paga entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'} esta semana (ahora cobrarías el ${pagaPct(x)} %).`;
 }
 
 async function tareasCron(env) {
@@ -763,7 +767,9 @@ async function tareasCron(env) {
         if (TAREAS_PAGA.includes(p) && st[p]) {
           const x = { ...st[p], perdidas: st[p].perdidas + ts.length };
           const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
-          txt += x.total - x.perdidas < necesita ? ' Si no la haces, esta semana te quedas sin paga.' : ' ' + pagaTexto(st[p]);
+          txt += x.total - x.perdidas < necesita && st[p].total - st[p].perdidas >= necesita
+            ? ` Si no la haces, ya no llegas a la paga entera (como mucho, el ${Math.round((x.total - x.perdidas) / x.total * 100)} %).`
+            : ' ' + pagaTexto(st[p]);
         }
         await tareasPush(db, casa, { solo: p }, txt);
       }
@@ -771,7 +777,7 @@ async function tareasCron(env) {
     if (resumen) {
       const partes = Object.entries(st).map(([p, x]) => {
         const pct = x.total ? Math.round(x.hechas / x.total * 100) : 100;
-        const paga = TAREAS_PAGA.includes(p) ? (x.hechas >= Math.ceil(x.total * TAREAS_UMBRAL) ? ' ✅ paga' : ' ❌ sin paga') : '';
+        const paga = TAREAS_PAGA.includes(p) ? (pagaPct(x) === 100 ? ' ✅ paga entera' : ` 💸 ${pagaPct(x)} % de la paga`) : '';
         return `${TAREAS_NOMBRES[p]} ${pct} %${paga}`;
       });
       if (partes.length) await tareasPush(db, casa, { menos: '' }, 'Resumen de la semana: ' + partes.join(' · '));
