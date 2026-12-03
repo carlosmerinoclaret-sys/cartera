@@ -104,8 +104,8 @@ export default {
       } catch (e) { return json({ error: 'Error del servidor' }, 500); }
     }
 
-    if (url.pathname === '/tareas') {
-      try { return await tareas(request, env, url, json); }
+    if (url.pathname === '/tareas' || url.pathname === '/tareas/vapid') {
+      try { return await tareas(request, env, url, json, ctx); }
       catch (e) { return json({ error: e.status ? e.message : 'Error del servidor' }, e.status || 500); }
     }
 
@@ -547,8 +547,19 @@ async function focus(request, env, url, json, ctx) {
 // veces se ha vuelto a sortear un día (el reparto en sí lo calcula la app).
 const TAREAS_IDS = ['perros-m', 'perros-t', 'lavadora', 'destender', 'basura', 'banos', 'barrer'];
 const TAREAS_PERSONAS = ['claudia', 'carlos', 'cris', 'mama', 'papa'];
+const TAREAS_NOMBRES = { claudia: 'Claudia', carlos: 'Carlos', cris: 'Cris', mama: 'Mamá', papa: 'Papá' };
+const TAREAS_TEXTO = { 'perros-m': 'sacar a los perros por la mañana', 'perros-t': 'sacar a los perros por la tarde', lavadora: 'poner la lavadora y tender',
+  destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar' };
+async function vapidClaves(db) {
+  const f = await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first();
+  if (f) return JSON.parse(f.v);
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const v = { publicKey: b64u(await crypto.subtle.exportKey('raw', k.publicKey)), privateJwk: await crypto.subtle.exportKey('jwk', k.privateKey) };
+  await db.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(v)).run();
+  return JSON.parse((await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first()).v);
+}
 let tareasListo = false;
-async function tareas(request, env, url, json) {
+async function tareas(request, env, url, json, ctx) {
   const db = env.DB;
   if (!db) throw ferr(500, 'Falta enlazar la base de datos (binding DB) al Worker.');
   if (!tareasListo) {
@@ -556,6 +567,8 @@ async function tareas(request, env, url, json) {
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_hechas (casa TEXT, fecha TEXT, tarea TEXT, PRIMARY KEY (casa, fecha, tarea))'),
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_sorteo (casa TEXT, fecha TEXT, n INTEGER, PRIMARY KEY (casa, fecha))'),
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_asig (casa TEXT, fecha TEXT, tarea TEXT, persona TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+      db.prepare('CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)'),
+      db.prepare('CREATE TABLE IF NOT EXISTS tareas_subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))'),
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
     ]);
     tareasListo = true;
@@ -574,6 +587,31 @@ async function tareas(request, env, url, json) {
     out.cambios = (await db.prepare("SELECT id, de, para, f1, t1, f2, t2 FROM tareas_cambios WHERE casa = ? AND estado = 'pendiente' ORDER BY creado").bind(casa).all()).results;
     return out;
   };
+  // Avisa a los móviles de la casa (menos a los de quien lo ha hecho). Las suscripciones caducadas se borran.
+  const avisar = (casa, menos, cuerpo, soloEndpoint = null) => {
+    const trabajo = (async () => {
+      try {
+        const subs = soloEndpoint
+          ? (await db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, soloEndpoint).all()).results
+          : (await db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND persona != ?').bind(casa, menos).all()).results;
+        if (!subs.length) return 0;
+        const v = await vapidClaves(db);
+        const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now(), url: './' });
+        let ok = 0;
+        await Promise.all(subs.map(async s => {
+          try {
+            const st = await enviarPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, v);
+            if (st >= 200 && st < 300) ok++;
+            if (st === 404 || st === 410) await db.prepare('DELETE FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, s.endpoint).run();
+          } catch {}
+        }));
+        return ok;
+      } catch { return 0; }
+    })();
+    ctx?.waitUntil(trabajo);
+    return trabajo;
+  };
+  if (request.method === 'GET' && url.pathname === '/tareas/vapid') return json({ publicKey: (await vapidClaves(db)).publicKey });
   if (request.method === 'GET') {
     const casa = url.searchParams.get('c');
     if (!casaOk(casa)) throw ferr(400, 'Código de casa no válido');
@@ -586,6 +624,20 @@ async function tareas(request, env, url, json) {
   const persona = p => { if (!TAREAS_PERSONAS.includes(p)) throw ferr(400, 'Persona no válida'); return p; };
   const tarea = t => { if (!TAREAS_IDS.includes(t)) throw ferr(400, 'Tarea no válida'); return t; };
   const fecha = f => { if (!esFecha(f)) throw ferr(400, 'Fecha no válida'); return f; };
+  if (b.accion === 'avisos') {
+    const sub = b.sub || {};
+    if (typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint)) throw ferr(400, 'Suscripción no válida');
+    if (b.activar) {
+      if (!sub.keys?.p256dh || !sub.keys?.auth) throw ferr(400, 'Suscripción no válida');
+      await db.prepare('INSERT INTO tareas_subs (casa, persona, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?) ON CONFLICT (casa, endpoint) DO UPDATE SET persona = excluded.persona, p256dh = excluded.p256dh, auth = excluded.auth')
+        .bind(b.c, persona(b.persona), sub.endpoint, String(sub.keys.p256dh), String(sub.keys.auth)).run();
+    } else await db.prepare('DELETE FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(b.c, sub.endpoint).run();
+    return json({ ok: true });
+  }
+  if (b.accion === 'probar') {
+    const n = await avisar(b.c, '', 'Así te llegarán los avisos cuando alguien termine su tarea.', String(b.endpoint || ''));
+    return json({ ok: n > 0 });
+  }
   if (b.accion === 'proponer') {
     const de = persona(b.de), para = persona(b.para);
     if (de === para) throw ferr(400, 'Elige a otra persona');
@@ -612,7 +664,11 @@ async function tareas(request, env, url, json) {
   if (!esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
   if (b.accion === 'marcar') {
     if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
-    if (b.hecho) await db.prepare('INSERT OR IGNORE INTO tareas_hechas (casa, fecha, tarea) VALUES (?, ?, ?)').bind(b.c, b.fecha, b.tarea).run();
+    if (b.hecho) {
+      const r = await db.prepare('INSERT OR IGNORE INTO tareas_hechas (casa, fecha, tarea) VALUES (?, ?, ?)').bind(b.c, b.fecha, b.tarea).run();
+      if (r.meta?.changes && TAREAS_PERSONAS.includes(b.quien) && b.fecha >= sumaDias(hoyMadrid(), -1))
+        avisar(b.c, b.quien, `${TAREAS_NOMBRES[b.quien]} ha terminado: ${TAREAS_TEXTO[b.tarea]} ✅`);
+    }
     else await db.prepare('DELETE FROM tareas_hechas WHERE casa = ? AND fecha = ? AND tarea = ?').bind(b.c, b.fecha, b.tarea).run();
   } else if (b.accion === 'sortear') {
     await db.batch([

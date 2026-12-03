@@ -60,6 +60,8 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .req p{margin:0 0 8px}
 .req .row{display:flex;gap:8px;flex-wrap:wrap}
 .ok{background:var(--c)!important;color:#fff!important;border-color:var(--c)!important}
+.av{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.av p{margin:0;flex:1 1 220px;font-size:15px}
 .empty{padding:22px;text-align:center;color:var(--soft);font-weight:600}
 .days{display:grid;gap:8px}
 .day{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
@@ -138,7 +140,7 @@ function taskRow(x,d,showMag){
  const done=isDone(d,x.t.id);
  const canSw=!showMag&&!done&&dayNum(d)>=dayNum(new Date());
  return `<div class="task${done?' done':''}" style="--c:${x.p.c}">
-  <button class="chk" data-t="${x.t.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>
+  <button class="chk" data-t="${x.t.id}" data-p="${x.p.id}" aria-pressed="${done}" aria-label="Marcar ${esc(x.t.n)}">${tick}</button>
   <div><div class="tn">${esc(x.t.n)}</div><div class="tm">${x.sw?'Cambiada · ':''}${esc(x.t.m)}</div></div>
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
@@ -166,6 +168,7 @@ function render(){
   body+=reqs(me);
   body+=`<div class="board">${mine.length?mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
   body+=panel(me,d);
+  body+=avisosHtml(me);
   body+=`<h2>Próximos días</h2><div class="days">${[1,2,3,4,5,6].map(i=>{const dd=addDays(d,i);const m=plan(dd).filter(x=>x.p.id===me.id);return `<div class="day"><b>${esc(dayLabel(dd))}</b><span>${m.length?m.map(x=>esc(x.t.n)).join(' · '):'Libre'}</span></div>`}).join('')}</div>`;
  }else{
   body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
@@ -179,8 +182,9 @@ function render(){
  $('#next').onclick=()=>{offset++;render()};
  $('#hoy').onclick=()=>{offset=0;render()};
  $('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k})};
- document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h})});
+ document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
  bindSwap(me,d);
+ bindAvisos(me);
  try{localStorage.setItem(LS+'-tab',who)}catch(e){}
  const on=document.querySelector('.tabs a.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
 }
@@ -219,6 +223,37 @@ function bindSwap(me,d){
  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>resp(b.dataset.acc,true,false));
  document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=()=>resp(b.dataset.rej,false,false));
  document.querySelectorAll('[data-can]').forEach(b=>b.onclick=()=>resp(b.dataset.can,false,true));
+}
+
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function avMem(){try{return JSON.parse(localStorage.getItem(LS+'-avisos')||'null')}catch(e){return null}}
+function avisosHtml(me){
+ const m=avMem(),act=m&&window.Notification&&Notification.permission==='granted';
+ let t,btns='';
+ if(act&&m.persona===me.id){t='Avisos activados en este móvil: te llegará uno cuando alguien termine su tarea.';btns='<button class="btn" id="avProbar">Probar</button><button class="btn" id="avOff">Desactivar</button>'}
+ else if(act){t='Los avisos de este móvil están a nombre de '+P(m.persona).n+'.';btns='<button class="btn" id="avOn">Ponerlos a mi nombre</button>'}
+ else if(!pushOk())t=/iPhone|iPad/.test(navigator.userAgent)&&!standalone()?'Para recibir avisos en iPhone, añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio), ábrela desde el icono y actívalos aquí.':'Este navegador no permite avisos.';
+ else if(Notification.permission==='denied')t='Los avisos están bloqueados. Actívalos en los ajustes del móvil, en Notificaciones.';
+ else{t='Recibe un aviso cada vez que alguien de casa termine su tarea.';btns='<button class="btn ok" id="avOn" style="--c:'+me.c+'">Activar avisos</button>'}
+ return `<div class="av"><p>${esc(t)}</p>${btns}</div>`;
+}
+async function post(body){const r=await fetch(SERVER+'/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:CASA,...body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error del servidor');return j}
+function bindAvisos(me){
+ const on=$('#avOn'),off=$('#avOff'),pr=$('#avProbar');
+ if(on)on.onclick=async()=>{on.disabled=true;try{
+  if(await Notification.requestPermission()!=='granted')throw new Error('No has dado permiso para los avisos.');
+  const reg=await navigator.serviceWorker.ready;
+  const {publicKey}=await (await fetch(SERVER+'/tareas/vapid',{cache:'no-store'})).json();
+  const raw=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-publicKey.length%4)%4)),c=>c.charCodeAt(0));
+  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+  await post({accion:'avisos',activar:true,persona:me.id,sub:sub.toJSON()});
+  try{localStorage.setItem(LS+'-avisos',JSON.stringify({persona:me.id,endpoint:sub.endpoint}))}catch(e){}
+  toast('Avisos activados');}catch(e){toast(e.message||'No se pudieron activar los avisos')}render()};
+ if(off)off.onclick=async()=>{try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(sub){await post({accion:'avisos',activar:false,sub:{endpoint:sub.endpoint}});await sub.unsubscribe()}
+  localStorage.removeItem(LS+'-avisos');toast('Avisos desactivados')}catch(e){toast(e.message)}render()};
+ if(pr)pr.onclick=async()=>{try{const m=avMem();const r=await post({accion:'probar',endpoint:m&&m.endpoint});toast(r.ok?'Aviso enviado: debería llegarte ahora':'No se pudo enviar el aviso')}catch(e){toast(e.message)}};
 }
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
