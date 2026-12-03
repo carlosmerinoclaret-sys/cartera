@@ -326,9 +326,10 @@ function avisosHtml(me){
 async function post(body){const r=await fetch(SERVER+'/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c:CASA,...body})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error del servidor');return j}
 function bindAvisos(me){
  const on=$('#avOn'),off=$('#avOff'),pr=$('#avProbar');
- if(on)on.onclick=async()=>{on.disabled=true;try{
+ if(on)on.onclick=async()=>{on.disabled=true;on.textContent='Activando…';try{
   // Algunos navegadores (p. ej. versiones de Samsung Internet) usan la forma antigua con callback.
-  const perm=await new Promise(res=>{let r;try{r=Notification.requestPermission(res)}catch(e){res(Notification.permission)}if(r&&r.then)r.then(res,()=>res(Notification.permission))});
+  const perm=await new Promise(res=>{setTimeout(()=>res('sin-respuesta'),15000);let r;try{r=Notification.requestPermission(res)}catch(e){res(Notification.permission)}if(r&&r.then)r.then(res,()=>res(Notification.permission))});
+  if(perm==='sin-respuesta')throw new Error('el navegador no ha mostrado la petición de permiso. Prueba a abrir la app en Chrome.');
   if((perm||Notification.permission)!=='granted')throw new Error(Notification.permission==='denied'?'Los avisos están bloqueados para esta web en el navegador.':'No has dado permiso para los avisos.');
   const reg=await navigator.serviceWorker.ready;
   const {publicKey}=await (await fetch(SERVER+'/tareas/vapid',{cache:'no-store'})).json();
