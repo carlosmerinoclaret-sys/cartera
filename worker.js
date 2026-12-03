@@ -546,6 +546,7 @@ async function focus(request, env, url, json, ctx) {
 // Cada casa tiene un código; se guarda qué tareas están hechas cada día y cuántas
 // veces se ha vuelto a sortear un día (el reparto en sí lo calcula la app).
 const TAREAS_IDS = ['perros-m', 'perros-t', 'lavadora', 'destender', 'basura', 'banos', 'barrer'];
+const TAREAS_PERSONAS = ['claudia', 'carlos', 'cris', 'mama', 'papa'];
 let tareasListo = false;
 async function tareas(request, env, url, json) {
   const db = env.DB;
@@ -554,6 +555,8 @@ async function tareas(request, env, url, json) {
     await db.batch([
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_hechas (casa TEXT, fecha TEXT, tarea TEXT, PRIMARY KEY (casa, fecha, tarea))'),
       db.prepare('CREATE TABLE IF NOT EXISTS tareas_sorteo (casa TEXT, fecha TEXT, n INTEGER, PRIMARY KEY (casa, fecha))'),
+      db.prepare('CREATE TABLE IF NOT EXISTS tareas_asig (casa TEXT, fecha TEXT, tarea TEXT, persona TEXT, PRIMARY KEY (casa, fecha, tarea))'),
+      db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
     ]);
     tareasListo = true;
   }
@@ -565,6 +568,10 @@ async function tareas(request, env, url, json) {
     for (const r of h) (out.done[r.fecha] ||= {})[r.tarea] = true;
     const s = (await db.prepare('SELECT fecha, n FROM tareas_sorteo WHERE casa = ? AND fecha >= ?').bind(casa, desde).all()).results;
     for (const r of s) out.reroll[r.fecha] = r.n;
+    out.asig = {};
+    const a = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha >= ?').bind(casa, desde).all()).results;
+    for (const r of a) (out.asig[r.fecha] ||= {})[r.tarea] = r.persona;
+    out.cambios = (await db.prepare("SELECT id, de, para, f1, t1, f2, t2 FROM tareas_cambios WHERE casa = ? AND estado = 'pendiente' ORDER BY creado").bind(casa).all()).results;
     return out;
   };
   if (request.method === 'GET') {
@@ -575,7 +582,34 @@ async function tareas(request, env, url, json) {
   if (request.method !== 'POST') throw ferr(405, 'Método no permitido');
   let b;
   try { b = JSON.parse(await request.text()); } catch { throw ferr(400, 'Petición no válida'); }
-  if (!b || !casaOk(b.c) || !esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
+  if (!b || !casaOk(b.c)) throw ferr(400, 'Petición no válida');
+  const persona = p => { if (!TAREAS_PERSONAS.includes(p)) throw ferr(400, 'Persona no válida'); return p; };
+  const tarea = t => { if (!TAREAS_IDS.includes(t)) throw ferr(400, 'Tarea no válida'); return t; };
+  const fecha = f => { if (!esFecha(f)) throw ferr(400, 'Fecha no válida'); return f; };
+  if (b.accion === 'proponer') {
+    const de = persona(b.de), para = persona(b.para);
+    if (de === para) throw ferr(400, 'Elige a otra persona');
+    const id = aleatorio(10, 'abcdefghijkmnpqrstuvwxyz23456789');
+    await db.prepare("INSERT INTO tareas_cambios (casa, id, de, para, f1, t1, f2, t2, estado, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?)")
+      .bind(b.c, id, de, para, fecha(b.f1), tarea(b.t1), fecha(b.f2), tarea(b.t2), new Date().toISOString()).run();
+    return json(await leer(b.c));
+  }
+  if (b.accion === 'responder' || b.accion === 'cancelar') {
+    const cm = await db.prepare("SELECT * FROM tareas_cambios WHERE casa = ? AND id = ? AND estado = 'pendiente'").bind(b.c, String(b.id || '')).first();
+    if (!cm) throw ferr(404, 'Ese cambio ya no está pendiente');
+    if (b.accion === 'responder' && b.aceptar) {
+      const up = 'INSERT INTO tareas_asig (casa, fecha, tarea, persona) VALUES (?, ?, ?, ?) ON CONFLICT (casa, fecha, tarea) DO UPDATE SET persona = excluded.persona';
+      await db.batch([
+        db.prepare(up).bind(b.c, cm.f1, cm.t1, cm.para),
+        db.prepare(up).bind(b.c, cm.f2, cm.t2, cm.de),
+        db.prepare("UPDATE tareas_cambios SET estado = 'aceptado' WHERE casa = ? AND id = ?").bind(b.c, cm.id),
+      ]);
+    } else {
+      await db.prepare('UPDATE tareas_cambios SET estado = ? WHERE casa = ? AND id = ?').bind(b.accion === 'cancelar' ? 'cancelado' : 'rechazado', b.c, cm.id).run();
+    }
+    return json(await leer(b.c));
+  }
+  if (!esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
   if (b.accion === 'marcar') {
     if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
     if (b.hecho) await db.prepare('INSERT OR IGNORE INTO tareas_hechas (casa, fecha, tarea) VALUES (?, ?, ?)').bind(b.c, b.fecha, b.tarea).run();
@@ -584,6 +618,8 @@ async function tareas(request, env, url, json) {
     await db.batch([
       db.prepare('INSERT INTO tareas_sorteo (casa, fecha, n) VALUES (?, ?, 1) ON CONFLICT (casa, fecha) DO UPDATE SET n = n + 1').bind(b.c, b.fecha),
       db.prepare('DELETE FROM tareas_hechas WHERE casa = ? AND fecha = ?').bind(b.c, b.fecha),
+      db.prepare('DELETE FROM tareas_asig WHERE casa = ? AND fecha = ?').bind(b.c, b.fecha),
+      db.prepare("UPDATE tareas_cambios SET estado = 'anulado' WHERE casa = ? AND estado = 'pendiente' AND (f1 = ? OR f2 = ?)").bind(b.c, b.fecha, b.fecha),
     ]);
   } else throw ferr(400, 'Acción no válida');
   return json(await leer(b.c));
