@@ -195,6 +195,7 @@ nav button.on{background:var(--card2);color:var(--acc)}
       <li>Publica el domingo desde las 18:00 y entre semana de 19:00 a 22:00.</li>
       <li>Si en 7 días no se venden, rebájalas un 5–10 % o vuelve a subirlas.</li>
       <li>Compra en rebajas (enero, verano) y en Black Friday: es cuando sale el margen.</li>
+      <li><b>Diciembre</b>: la demanda sube por regalos hasta Reyes. Publica ya y envía antes del 20 para que lleguen a tiempo.</li>
     </ul><p class="muted" style="margin-bottom:0" id="fuenteMarcas"></p></div>
   </section>
   <!-- Ajustes -->
@@ -330,7 +331,7 @@ const COLORES = [
 ];
 // Colores que mejor se venden según el modelo (orientativo). La tarea diaria actualiza COLOR_TIPO y COLOR_FECHA.
 // Formato: c = [[color de COLORES, 'mx'|'al'|'me'|'ba', consejo corto], ...] ordenados de más a menos vendido.
-const COLOR_FECHA = '2 de diciembre de 2026';
+const COLOR_FECHA = '3 de diciembre de 2026';
 const COLOR_TIPO = [
   {g: 'Handball Spezial', tipos: ['Handball Spezial'], nota: 'La clásica de ante y suela gum. Los colores de siempre son los que antes se venden.', c: [
     ['Light Blue', 'mx', 'La más buscada; se vende en todas las tallas.'], ['Navy', 'mx', 'Clásica para chico, muy buscada en 42–44.'],
@@ -341,7 +342,7 @@ const COLOR_TIPO = [
     ['Rojo', 'me', 'Scarlet y rojos: más de nicho.'], ['Amarillo', 'ba', 'Solar Yellow y combinaciones con negro: lentas.']]},
 ];
 // Tallas: tramos orientativos. La tarea diaria actualiza TALLA_GUIA y TALLA_FECHA.
-const TALLA_FECHA = '2 de diciembre de 2026';
+const TALLA_FECHA = '3 de diciembre de 2026';
 const TALLA_GUIA = [
   {de: 0, a: 35, n: 'Niños (28–35)', rot: 'al', t: 'Precio bajo; se venden bien en primavera y en lotes.'},
   {de: 35.5, a: 38.7, n: '35½–38⅔', rot: 'al', t: 'Tallas de mujer: mucha demanda, sobre todo en rosa, pastel y Light Blue.'},
@@ -594,10 +595,10 @@ function pintarVendidas() {
 // ---------- guía de Spezial (investigación de mercado, diciembre 2026) ----------
 // Precios en euros, orientativos para Vinted España. «c» = lo máximo que conviene pagar para ganar unos 15–25 € por par.
 // La tarea diaria actualiza GUIA y GUIA_FECHA. m = modelo (mismo nombre que en TIPOS); col = color de COLORES.
-const GUIA_FECHA = '2 de diciembre de 2026';
+const GUIA_FECHA = '3 de diciembre de 2026';
 const ROT = {mx: 'Rotación muy alta', al: 'Rotación alta', me: 'Rotación media', ba: 'Rotación baja'};
 const GUIA = [
-  {m: 'Handball Spezial', rot: 'mx', rango: '45–85 €', nota: 'Nueva en tienda cuesta unos 100–110 €; en rebajas y outlet baja a 55–60 €.', modelos: [
+  {m: 'Handball Spezial', rot: 'mx', rango: '45–85 €', nota: 'Nueva en tienda cuesta unos 100–110 €; en Black Friday (JD, Footpatrol) bajó a 65–70 € y en outlet a 55–60 €.', modelos: [
     {n: 'Light Blue / Gum', col: 'Light Blue', v: '60–85 €', c: 'hasta 45 €', p: 'El color más icónico y el que antes se vende.', q: 'handball spezial light blue'},
     {n: 'Navy / Gum', col: 'Navy', v: '55–80 €', c: 'hasta 42 €', p: 'Clásico de chico; muy buscado en tallas 42–44.', q: 'handball spezial navy'},
     {n: 'Core Black / Gum', col: 'Negro', v: '55–80 €', c: 'hasta 42 €', p: 'Seguro todo el año.', q: 'handball spezial black gum'},
