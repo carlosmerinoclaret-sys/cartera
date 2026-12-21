@@ -644,6 +644,7 @@ async function tareas(request, env, url, json, ctx) {
   }
   if (b.accion === 'pagar') {
     fecha(b.semana); persona(b.persona);
+    if (!TAREAS_PADRES.includes(b.quien)) throw ferr(403, 'La paga la marcan mamá o papá');
     if (b.pagada) await db.prepare('INSERT OR REPLACE INTO tareas_pagas (casa, semana, persona, pagada) VALUES (?, ?, ?, ?)').bind(b.c, b.semana, b.persona, new Date().toISOString()).run();
     else await db.prepare('DELETE FROM tareas_pagas WHERE casa = ? AND semana = ? AND persona = ?').bind(b.c, b.semana, b.persona).run();
     return json(await leer(b.c));
@@ -726,6 +727,8 @@ async function tareas(request, env, url, json, ctx) {
 }
 
 const TAREAS_PAGA = ['carlos', 'cris'];
+const TAREAS_PADRES = ['mama', 'papa'];
+const TAREAS_AVISO_PAGA = '2026-12-25'; // primer viernes con aviso de paga
 const TAREAS_EUROS = { carlos: 20, cris: 15 };
 const euros = n => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const TAREAS_UMBRAL = 0.75;
@@ -755,7 +758,7 @@ const diaTexto = f => {
 const listaTexto = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
 
 // filtro: { menos: persona } | { solo: persona } | { endpoint }
-async function tareasPush(db, casa, filtro, cuerpo) {
+async function tareasPush(db, casa, filtro, cuerpo, extra = {}) {
   try {
     let st;
     if (filtro.endpoint) st = db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, filtro.endpoint);
@@ -764,7 +767,7 @@ async function tareasPush(db, casa, filtro, cuerpo) {
     const subs = (await st.all()).results;
     if (!subs.length) return 0;
     const v = await vapidClaves(db);
-    const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now() + Math.random(), url: './' });
+    const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now() + Math.random(), url: './', ...extra });
     let ok = 0;
     await Promise.all(subs.map(async s => {
       try {
@@ -808,6 +811,35 @@ function pagaTexto(p, x) {
   return `Ahora cobrarías ${euros(pagaEuros(p, x))} de ${total}; para la entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'}.`;
 }
 
+// Aviso de la paga para mamá y papá: el viernes a las 20:00 dice si está pagada la última semana cerrada;
+// si queda algo sin pagar, se repite cada día hasta que uno de los dos lo marque (en la app o en el propio aviso).
+async function avisoPaga(db, casa, hoy) {
+  if (hoy < TAREAS_AVISO_PAGA) return;
+  const viernes = new Date(hoy + 'T12:00:00Z').getUTCDay() === 5;
+  // La semana que empieza el lunes L cierra el domingo L+6 y se paga desde el viernes L+11.
+  const tocan = (await tareasPagas(db, casa)).filter(r => !r.enCurso && sumaDias(r.semana, 11) <= hoy);
+  const deben = tocan.filter(r => !r.pagada && r.euros > 0);
+  if (!deben.length) {
+    const ult = tocan.filter(r => r.semana === tocan[0].semana);
+    if (viernes && ult.length) {
+      const t = ult.some(r => r.euros > 0) ? 'La paga de esta semana ya está pagada ✅' : 'Esta semana no hay paga: ni Carlos ni Cris han hecho tareas.';
+      await Promise.all(TAREAS_PADRES.map(p => tareasPush(db, casa, { solo: p }, t, { url: './#pagas' })));
+    }
+    return;
+  }
+  const quien = TAREAS_PAGA.filter(p => deben.some(r => r.persona === p));
+  const partes = quien.map(p => {
+    const rs = deben.filter(r => r.persona === p), total = euros(rs.reduce((a, r) => a + r.euros, 0));
+    return rs.length > 1 ? `${TAREAS_NOMBRES[p]} ${total} (${rs.length} semanas)`
+      : `${TAREAS_NOMBRES[p]} ${total}${rs[0].euros < TAREAS_EUROS[p] ? ` de ${euros(TAREAS_EUROS[p])}` : ' (paga entera)'}`;
+  });
+  await Promise.all(TAREAS_PADRES.map(p => tareasPush(db, casa, { solo: p }, `Paga sin pagar: ${listaTexto(partes)}. Márcala cuando la deis.`, {
+    url: './#pagas',
+    actions: quien.map(q => ({ action: q, title: `${TAREAS_NOMBRES[q]}: pagada` })),
+    pagar: { c: casa, quien: p, semanas: Object.fromEntries(quien.map(q => [q, deben.filter(r => r.persona === q).map(r => r.semana)])) },
+  })));
+}
+
 async function tareasCron(env) {
   const db = env.DB;
   if (!db) return;
@@ -835,6 +867,7 @@ async function tareasCron(env) {
         }
         await tareasPush(db, casa, { solo: p }, txt);
       }
+      await avisoPaga(db, casa, hoy);
     }
     if (resumen) {
       const partes = Object.entries(st).map(([p, x]) => {

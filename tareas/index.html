@@ -533,7 +533,7 @@ function pagasView(){
  }
  if(!padre)h+='<p class="tm">Mamá y papá marcan aquí cada paga cuando la dan.</p>';
  $('#root').innerHTML=h;
- document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{const [semana,persona,v]=b.dataset.pg.split('|');const r=S.pagas.find(x=>x.semana===semana&&x.persona===persona);if(r)r.pagada=v==='1'?new Date().toISOString():null;pagasView();send({accion:'pagar',semana,persona,pagada:v==='1'})});
+ document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{const [semana,persona,v]=b.dataset.pg.split('|');const r=S.pagas.find(x=>x.semana===semana&&x.persona===persona);if(r)r.pagada=v==='1'?new Date().toISOString():null;pagasView();send({accion:'pagar',semana,persona,pagada:v==='1',quien:YO})});
 }
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
