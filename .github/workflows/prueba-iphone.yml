@@ -1,0 +1,23 @@
+name: Prueba en simulador de iPhone
+on:
+  push:
+    branches: [claude/project-thread-ry4kca]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[67]' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices available | grep "$ID"
+          xcrun simctl bootstatus "$ID" -b | tail -1
+          mkdir fotos
+          xcrun simctl openurl "$ID" https://carlosmerinoclaret-sys.github.io/cartera/team-house/
+          sleep 60; xcrun simctl io "$ID" screenshot fotos/claro.png
+          xcrun simctl ui "$ID" appearance dark; sleep 8
+          xcrun simctl io "$ID" screenshot fotos/oscuro.png
+      - uses: actions/upload-artifact@v4
+        with: { name: fotos, path: fotos }
