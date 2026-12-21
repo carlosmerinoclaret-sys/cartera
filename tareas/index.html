@@ -201,8 +201,10 @@ function plan(d){
  const k=keyOf(d),ov=(S.asig||{})[k]||{};
  return (fijado(d)||basePlan(d).out).map(x=>{const o=PEOPLE.find(p=>p.id===ov[x.t.id]);return {t:x.t,p:o||x.p,sw:!!o}});
 }
-// Solo se marca lo de hoy, y lo de ayer hasta las 12:00.
-function seMarca(d){const o=dayNum(new Date())-dayNum(d);return o===0||(o===1&&new Date().getHours()<12)}
+// Semana de la paga: de sábado a viernes. La del cambio es corta: del lunes 21 al viernes 25 de diciembre de 2026.
+function iniSemana(){const now=new Date();return dayNum(now)<CAMBIO?new Date(2026,11,21):addDays(now,-((now.getDay()+1)%7))}
+// Se marca lo de hoy y los días anteriores de la semana de la paga; lo del viernes, hasta el sábado a las 12:00.
+function seMarca(d){const now=new Date(),o=dayNum(now)-dayNum(d);return o>=0&&(dayNum(d)>=dayNum(iniSemana())||(o===1&&now.getHours()<12))}
 function kDate(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}
 const kLabel=k=>dayLabel(kDate(k)).toLowerCase();
 const isDone=(d,id)=>!!(S.done[keyOf(d)]||{})[id];
@@ -224,11 +226,10 @@ function taskRow(x,d,showMag){
 }
 
 const PAGA=['carlos','cris'],EUROS={carlos:20,cris:15},UMBRAL=.75;
-// Semana de la paga: de sábado a viernes. La del cambio es corta: del lunes 21 al viernes 25 de diciembre de 2026.
 function semana(){
- const now=new Date(),hoy=dayNum(now),corta=hoy<CAMBIO,ini=corta?new Date(2026,11,21):addDays(now,-((now.getDay()+1)%7));
+ const now=new Date(),hoy=dayNum(now),corta=hoy<CAMBIO,ini=iniSemana();
  const st={};PEOPLE.forEach(p=>st[p.id]={total:0,hechas:0,perdidas:0});
- for(let i=0;i<(corta?5:7);i++){const d=addDays(ini,i);for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
+ for(let i=0;i<(corta?5:7);i++){const d=addDays(ini,i);for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy&&!seMarca(d))s.perdidas++}}
  return st;
 }
 // Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
