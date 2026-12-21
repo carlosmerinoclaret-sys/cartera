@@ -554,7 +554,8 @@ const TAREAS_PERSONAS = ['claudia', 'carlos', 'cris', 'mama', 'papa'];
 const TAREAS_NOMBRES = { claudia: 'Claudia', carlos: 'Carlos', cris: 'Cris', mama: 'Mamá', papa: 'Papá' };
 const TAREAS_TEXTO = { 'perros-m': 'sacar a los perros por la mañana', 'perros-t': 'sacar a los perros por la tarde', lavadora: 'poner la lavadora y tender',
   destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar', compra: 'hacer la compra' };
-const esDomingo = f => new Date(f + 'T12:00:00Z').getUTCDay() === 0;
+// Último día que se puede elegir en Comidas: el domingo de la semana que viene.
+const finComidas = hoy => sumaDias(hoy, 13 - (new Date(hoy + 'T12:00:00Z').getUTCDay() + 6) % 7);
 async function vapidClaves(db) {
   const f = await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first();
   if (f) return JSON.parse(f.v);
@@ -675,12 +676,11 @@ async function tareas(request, env, url, json, ctx) {
     }
     return json(await leer(b.c));
   }
-  // Comidas: solo se eligen en domingo, para la semana siguiente. El primero que elige un hueco se lo queda.
+  // Comidas: se eligen cualquier día, desde hoy hasta el final de la semana que viene. El primero que elige un hueco se lo queda.
   if (b.accion === 'comida') {
     const f = fecha(b.fecha), hoy = hoyMadrid(), quien = persona(b.quien);
     if (!['comida', 'cena'].includes(b.turno)) throw ferr(400, 'Petición no válida');
-    if (!esDomingo(hoy)) throw ferr(403, 'Las comidas solo se eligen los domingos');
-    if (f <= hoy || f > sumaDias(hoy, 7)) throw ferr(403, 'Solo se eligen las comidas de la semana que viene');
+    if (f < hoy || f > finComidas(hoy)) throw ferr(403, 'Solo se eligen comidas desde hoy hasta la semana que viene');
     const plato = typeof b.plato === 'string' ? b.plato.trim().slice(0, 60) : '';
     if (!plato || !Array.isArray(b.ingredientes)) throw ferr(400, 'Falta el plato');
     const ing = b.ingredientes.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean).slice(0, 40);
@@ -847,6 +847,14 @@ async function avisoPaga(db, casa, hoy) {
   })));
 }
 
+// Domingos a las 20:00, a todos: que elijan las comidas de la semana que empieza, si queda algún hueco.
+async function avisoComidas(db, casa, hoy) {
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM tareas_comidas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, sumaDias(hoy, 1), sumaDias(hoy, 7)).first();
+  if (n >= 14) return;
+  const libres = 14 - n;
+  await tareasPush(db, casa, { menos: '' }, `¿Qué queréis comer la semana que viene? ${libres === 1 ? 'Queda 1 hueco libre' : `Quedan ${libres} huecos libres`} en Comidas: elige antes de que te lo quiten.`, { url: './#comidas' });
+}
+
 async function tareasCron(env) {
   const db = env.DB;
   if (!db) return;
@@ -875,6 +883,7 @@ async function tareasCron(env) {
         await tareasPush(db, casa, { solo: p }, txt);
       }
       await avisoPaga(db, casa, hoy);
+      if (new Date(hoy + 'T12:00:00Z').getUTCDay() === 0) await avisoComidas(db, casa, hoy);
     }
     if (resumen) {
       const { st: cerrada } = await tareasSemana(db, casa, hoy, sumaDias(hoy, -1));
