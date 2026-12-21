@@ -780,13 +780,21 @@ async function tareasPush(db, casa, filtro, cuerpo, extra = {}) {
   } catch { return 0; }
 }
 
-// Cuentas de la semana (lunes a domingo) de cada persona: asignadas, hechas y perdidas (días ya pasados sin hacer).
-async function tareasSemana(db, casa, hoy, lunesFijo = null) {
-  const dow = new Date(hoy + 'T12:00:00Z').getUTCDay();
-  const lunes = lunesFijo || sumaDias(hoy, -((dow + 6) % 7)), domingo = sumaDias(lunes, 6);
-  const plan = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
-  const asig = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
-  const hechas = new Set((await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results.map(r => r.fecha + '|' + r.tarea));
+// Semana de la paga: de sábado a viernes, y se paga ese viernes. Hasta el 20 de diciembre de 2026 iba de lunes a domingo;
+// la del cambio es corta (lunes 21 a viernes 25) para no contar ningún día dos veces.
+function semanaPaga(f) {
+  const dow = new Date(f + 'T12:00:00Z').getUTCDay();
+  if (f < '2026-12-21') { const l = sumaDias(f, -((dow + 6) % 7)); return [l, sumaDias(l, 6)]; }
+  if (f <= '2026-12-25') return ['2026-12-21', '2026-12-25'];
+  const s = sumaDias(f, -((dow + 1) % 7));
+  return [s, sumaDias(s, 6)];
+}
+// Cuentas de la semana de la paga de cada persona: asignadas, hechas y perdidas (días ya pasados sin hacer).
+async function tareasSemana(db, casa, hoy, dia = hoy) {
+  const [ini, fin] = semanaPaga(dia);
+  const plan = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results;
+  const asig = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results;
+  const hechas = new Set((await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results.map(r => r.fecha + '|' + r.tarea));
   const ov = new Map(asig.map(r => [r.fecha + '|' + r.tarea, r.persona]));
   const st = {}, hoyPend = {};
   for (const r of plan) {
@@ -811,13 +819,12 @@ function pagaTexto(p, x) {
   return `Ahora cobrarías ${euros(pagaEuros(p, x))} de ${total}; para la entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'}.`;
 }
 
-// Aviso de la paga para mamá y papá: el viernes a las 20:00 dice si está pagada la última semana cerrada;
+// Aviso de la paga para mamá y papá: el viernes a las 20:00 dice si está pagada la semana que acaba ese día;
 // si queda algo sin pagar, se repite cada día hasta que uno de los dos lo marque (en la app o en el propio aviso).
 async function avisoPaga(db, casa, hoy) {
   if (hoy < TAREAS_AVISO_PAGA) return;
   const viernes = new Date(hoy + 'T12:00:00Z').getUTCDay() === 5;
-  // La semana que empieza el lunes L cierra el domingo L+6 y se paga desde el viernes L+11.
-  const tocan = (await tareasPagas(db, casa)).filter(r => !r.enCurso && sumaDias(r.semana, 11) <= hoy);
+  const tocan = (await tareasPagas(db, casa)).filter(r => r.fin <= hoy);
   const deben = tocan.filter(r => !r.pagada && r.euros > 0);
   if (!deben.length) {
     const ult = tocan.filter(r => r.semana === tocan[0].semana);
@@ -847,9 +854,9 @@ async function tareasCron(env) {
   const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   const [hh, mm] = ahora.split(':').map(Number);
   const hoy = hoyMadrid();
-  const domingo = new Date(hoy + 'T12:00:00Z').getUTCDay() === 0;
-  const recordatorio = hh === 20 && mm < 30, resumen = domingo && hh === 22 && mm >= 30;
-  if (!recordatorio && !resumen) return;
+  // El resumen sale el sábado: lo del viernes aún se puede marcar hasta las 12:00.
+  const recordatorio = hh === 20 && mm < 30, resumen = recordatorio && new Date(hoy + 'T12:00:00Z').getUTCDay() === 6;
+  if (!recordatorio) return;
   const casas = (await db.prepare('SELECT DISTINCT casa FROM tareas_subs').all()).results.map(r => r.casa);
   for (const casa of casas) {
     const { st, hoyPend } = await tareasSemana(db, casa, hoy);
@@ -870,7 +877,8 @@ async function tareasCron(env) {
       await avisoPaga(db, casa, hoy);
     }
     if (resumen) {
-      const partes = Object.entries(st).map(([p, x]) => {
+      const { st: cerrada } = await tareasSemana(db, casa, hoy, sumaDias(hoy, -1));
+      const partes = Object.entries(cerrada).map(([p, x]) => {
         const pct = x.total ? Math.round(x.hechas / x.total * 100) : 100;
         const paga = TAREAS_PAGA.includes(p) ? (pagaPct(x) === 100 ? ` ✅ paga entera (${euros(TAREAS_EUROS[p])})` : ` 💸 ${euros(pagaEuros(p, x))} de ${euros(TAREAS_EUROS[p])}`) : '';
         return `${TAREAS_NOMBRES[p]} ${pct} %${paga}`;
@@ -888,18 +896,19 @@ function tareasSeMarca(f) {
   const hh = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   return hh < 12;
 }
-// Historial de pagas: una fila por semana (de lunes a domingo) y persona con paga, desde que empezó la app.
+// Historial de pagas: una fila por semana (de sábado a viernes) y persona con paga, desde que empezó la app.
 async function tareasPagas(db, casa) {
   const hoy = hoyMadrid();
-  const lunesDe = f => sumaDias(f, -((new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7));
   const pagadas = new Map((await db.prepare('SELECT semana, persona, pagada FROM tareas_pagas WHERE casa = ?').bind(casa).all()).results.map(r => [r.semana + '|' + r.persona, r.pagada]));
   const out = [];
-  for (let l = lunesDe(hoy), n = 0; l >= lunesDe(TAREAS_INICIO) && n < 12; l = sumaDias(l, -7), n++) {
-    const { st } = await tareasSemana(db, casa, l < lunesDe(hoy) ? sumaDias(l, 7) : hoy, l);
+  for (let dia = hoy, n = 0; dia >= TAREAS_INICIO && n < 12; n++) {
+    const [l, fin] = semanaPaga(dia);
+    const { st } = await tareasSemana(db, casa, hoy, dia);
+    dia = sumaDias(l, -1);
     for (const p of TAREAS_PAGA) {
       const x = st[p] || { total: 0, hechas: 0 };
-      out.push({ semana: l, persona: p, total: x.total, hechas: x.hechas, euros: Math.round(pagaEuros(p, x) * 100) / 100,
-        enCurso: l === lunesDe(hoy), pagada: pagadas.get(l + '|' + p) || null });
+      out.push({ semana: l, fin, persona: p, total: x.total, hechas: x.hechas, euros: Math.round(pagaEuros(p, x) * 100) / 100,
+        enCurso: n === 0, pagada: pagadas.get(l + '|' + p) || null });
     }
   }
   return out;

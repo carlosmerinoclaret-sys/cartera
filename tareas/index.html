@@ -129,6 +129,7 @@ const TASKS=[
 const P=id=>PEOPLE.find(p=>p.id===id);
 const T=id=>TASKS.find(t=>t.id===id);
 const ANCHOR=dayNum(new Date(2026,11,3));
+const CAMBIO=dayNum(new Date(2026,11,26)); // primer sábado con semanas de sábado a viernes
 const SERVER='https://cartera.carlosmerinoclaret.workers.dev';
 const CASA='iWVVwaCPOEEWu20S';
 const LS='tareas-casa';
@@ -168,10 +169,10 @@ const memo=new Map();
 function basePlan(d){
  const n=dayNum(d),k=keyOf(d),sig=k+':'+JSON.stringify(S.reroll);
  if(memo.has(sig))return memo.get(sig);
- // Carga de la semana (desde el lunes) para repartir de forma justa.
+ // Carga de la semana (la de la paga) para repartir de forma justa.
  const dow=d.getDay();
  const carga={};PEOPLE.forEach(p=>carga[p.id]=0);
- if(dow!==1)Object.assign(carga,basePlan(addDays(d,-1)).carga);
+ if(n<CAMBIO?dow!==1:dow!==6)Object.assign(carga,basePlan(addDays(d,-1)).carga);
  const tasks=TASKS.filter(t=>!t.every||(((n-ANCHOR)%t.every)+t.every)%t.every===0);
  const r=rng(n*7919+(S.reroll[k]||0)*104729+13);
  // Primero las más restringidas y las más pesadas.
@@ -222,11 +223,12 @@ function taskRow(x,d,showMag){
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
 
-const PAGA=['carlos','cris'],EUROS={carlos:20,cris:15},UMBRAL=.75,INICIO=dayNum(new Date(2026,11,3)); // la app empezó el 3 de diciembre
+const PAGA=['carlos','cris'],EUROS={carlos:20,cris:15},UMBRAL=.75;
+// Semana de la paga: de sábado a viernes. La del cambio es corta: del lunes 21 al viernes 25 de diciembre de 2026.
 function semana(){
- const now=new Date(),hoy=dayNum(now),lunes=addDays(now,-((now.getDay()+6)%7));
+ const now=new Date(),hoy=dayNum(now),corta=hoy<CAMBIO,ini=corta?new Date(2026,11,21):addDays(now,-((now.getDay()+1)%7));
  const st={};PEOPLE.forEach(p=>st[p.id]={total:0,hechas:0,perdidas:0});
- for(let i=0;i<7;i++){const d=addDays(lunes,i);if(dayNum(d)<INICIO)continue;for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
+ for(let i=0;i<(corta?5:7);i++){const d=addDays(ini,i);for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
  return st;
 }
 // Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
@@ -242,7 +244,7 @@ function pagaCard(me){
  const t=pg?(g.ok?`Paga entera asegurada: ${eur(EUROS[me.id])}.`:g.imposible?`Ya no llegas a la paga entera: como mucho cobrarás ${cobro(me.id,g.fmax)} de ${eur(EUROS[me.id])}.`:`Ahora mismo cobrarías ${cobro(me.id,g.frac)} de ${eur(EUROS[me.id])}. Para la paga entera te ${g.faltan===1?'falta 1 tarea':'faltan '+g.faltan+' tareas'}.`):'Tus tareas de esta semana.';
  return `<div class="paga" style="--c:${me.c}"><div class="ph"><b>${pg?'Paga de la semana · '+eur(EUROS[me.id]):'Esta semana'}</b><span>${x.hechas} de ${x.total} · ${g.pct} %</span></div>
   <div class="track big">${pg?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div>
-  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de lunes a domingo) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
+  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de sábado a viernes) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
 }
 
 function chooser(){
@@ -519,16 +521,17 @@ function pagasView(){
  const padre=YO==='mama'||YO==='papa';
  const sem={};for(const r of S.pagas)(sem[r.semana]=sem[r.semana]||[]).push(r);
  const keys=Object.keys(sem).sort().reverse();
- const pend=S.pagas.filter(r=>!r.enCurso&&!r.pagada&&r.euros>0).reduce((a,r)=>a+r.euros,0);
+ const pagable=r=>!r.enCurso||r.fin===keyOf(new Date()); // la semana en curso se paga el viernes en que acaba
+ const pend=S.pagas.filter(r=>pagable(r)&&!r.pagada&&r.euros>0).reduce((a,r)=>a+r.euros,0);
  let h=`${tabs}<h1>Pagas</h1><p class="sub">Del 75 % para arriba, paga entera; por debajo, la parte proporcional.${pend?` Pendiente de pagar: <b style="white-space:nowrap">${eur(pend)}</b>.`:''}</p>`;
  if(!keys.length)h+='<div class="empty">Aún no hay semanas.</div>';
  for(const k of keys){
-  const l=kDate(k),dom=addDays(l,6);
+  const l=kDate(k),dom=sem[k][0].fin?kDate(sem[k][0].fin):addDays(l,6);
   const enc=sem[k][0].enCurso;
   h+=`<h2>Semana del ${l.getDate()} ${l.toLocaleDateString('es-ES',{month:'short'})} al ${dom.getDate()} ${dom.toLocaleDateString('es-ES',{month:'short'})}${enc?' · en curso':''}</h2><div class="board">`;
   for(const r of sem[k]){const p=P(r.persona);if(!p)continue;const pct=r.total?Math.round(r.hechas/r.total*100):0;
    h+=`<div class="task" style="--c:${p.c}"><span class="big sm">${esc(p.n[0])}</span><div><div class="tn">${esc(p.n)} · ${eur(r.euros)} de ${eur(EUROS[r.persona])}</div><div class="tm">${r.hechas} de ${r.total} tareas (${pct} %)${enc?' · aún puede cambiar':''}</div></div>
-   ${enc?'':r.pagada?`<span class="mag" style="--c:${p.c}">Pagada</span>${padre?`<button class="link" data-pg="${k}|${r.persona}|0">Deshacer</button>`:''}`:(padre&&r.euros>0?`<button class="swb" data-pg="${k}|${r.persona}|1">Marcar pagada</button>`:`<span class="tm">${r.euros>0?'Sin pagar':'—'}</span>`)}</div>`}
+   ${!pagable(r)?'':r.pagada?`<span class="mag" style="--c:${p.c}">Pagada</span>${padre?`<button class="link" data-pg="${k}|${r.persona}|0">Deshacer</button>`:''}`:(padre&&r.euros>0?`<button class="swb" data-pg="${k}|${r.persona}|1">Marcar pagada</button>`:`<span class="tm">${r.euros>0?'Sin pagar':'—'}</span>`)}</div>`}
   h+='</div>';
  }
  if(!padre)h+='<p class="tm">Mamá y papá marcan aquí cada paga cuando la dan.</p>';
