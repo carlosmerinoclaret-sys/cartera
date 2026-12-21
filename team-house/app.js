@@ -152,6 +152,7 @@ function vHoy() {
     h += mias.length ? `<div class="list">${mias.map(r => filaTarea(r)).join('')}</div>` : '<div class="card soft">Nada asignado. Día libre.</div>';
   }
   if (sueltas.length) h += `<h2>Sin asignar</h2><p class="soft" style="margin-bottom:10px">Ese día no puede nadie de los que hacen esta tarea.</p><div class="list">${sueltas.map(r => filaTarea(r, true)).join('')}</div>`;
+  if (y.org) h += '<button class="btn wide" style="margin-top:14px" data-a="tarea-nueva">Añadir una tarea</button>';
   const otros = S.personas.filter(p => p.id !== y.id).map(p => [p, dia.filter(r => r.p === p.id)]).filter(x => x[1].length);
   if (otros.length) h += `<h2>El resto del equipo</h2><div class="stack">${otros.map(([p, rs]) => `<details class="card" data-d="${esc(p.id)}" style="padding:8px 14px"><summary><span class="row">${camiseta(p)}<span>${esc(p.n)}<br><span class="soft" style="font-weight:500">${rs.filter(r => r.s === 'hecha').length} de ${rs.length} ${rs.length === 1 ? 'hecha' : 'hechas'}</span></span></span></summary><div style="margin:0 -14px">${rs.map(r => filaTarea(r)).join('')}</div></details>`).join('')}</div>`;
   return h;
@@ -200,7 +201,7 @@ function vCasa() {
   const y = yo();
   let h = `<h1>${y.org ? esc(S.nombre) : esc(y.n)}</h1>`;
   if (y.org) {
-    C ||= config();
+    if (!sucio) C = config();
     h += `<h2>El equipo</h2><p class="soft" style="margin-bottom:10px">Manda a cada uno su enlace. Es personal: quien lo tenga entra como esa persona.</p><div class="list">${S.personas.map(p => `<div class="item">${camiseta(p)}<div class="grow"><div class="tn">${esc(p.n)}${p.id === S.yo ? ' (tú)' : ''}</div><div class="soft">${plural(p.edad, 'año', 'años')}${p.org ? ' · organiza' : ''}</div></div><button class="btn sm" data-a="invitar" data-p="${esc(p.id)}">${p.id === S.yo ? 'Mi código' : 'Invitar'}</button></div>`).join('')}</div>`;
     h += `<h2>Ajustes</h2><div class="stack">${[['personas', 'Personas', edPersonas], ['casa', 'Cómo es la casa', edCasa], ['tareas', 'Tareas', edTareas], ['paga', 'Paga y confirmación', edPaga]].map(([k, t, f]) => `<details class="card" data-d="${k}"><summary>${t}</summary><div class="stack">${f()}</div></details>`).join('')}</div>
      <div class="save row" id="guardar" ${sucio ? '' : 'hidden'}><button class="btn" data-a="descartar">Descartar</button><button class="btn main grow" data-a="guardar">Guardar cambios</button></div>`;
@@ -209,7 +210,7 @@ function vCasa() {
   if (y.org) h += '<p style="text-align:center;margin-top:20px"><button class="link" data-a="borrar-casa">Borrar la casa y todos sus datos</button></p>';
   return h;
 }
-const config = () => copia({ nombre: S.nombre, confirmar: S.confirmar, personas: S.personas, tareas: S.tareas, paga: S.paga, casa: S.casa });
+const config = () => copia({ v: S.v, nombre: S.nombre, confirmar: S.confirmar, personas: S.personas, tareas: S.tareas, paga: S.paga, casa: S.casa });
 
 // ───────────── Preguntas iniciales y ajustes (los mismos trozos) ─────────────
 const nueva = i => ({ id: 'n' + Math.random().toString(36).slice(2, 8), n: '', edad: '', c: COLORES[i % COLORES.length], org: false, carga: 2, libra: [], paga: 'no', euros: 0 });
@@ -266,7 +267,7 @@ function hPersona() {
    <div class="row" style="align-items:start"><label class="f grow">Nombre<input type="text" id="p-n" maxlength="20" value="${esc(p.n)}" autocomplete="off"></label><label class="f" style="width:96px">Edad<input type="number" id="p-e" inputmode="numeric" min="1" max="110" value="${p.edad}"></label></div>
    <div class="stack" style="padding:0;gap:8px"><h3>¿Qué días no puede?</h3>${chips('libra', ORDEN.map(d => [d, DIAS[d].slice(0, 3)]), p.libra)}</div>
    <div class="stack" style="padding:0;gap:8px"><h3>¿Cuántas tareas le tocan?</h3>${chips('carga', [[1, 'Pocas'], [2, 'Normal'], [3, 'Más']], p.carga)}</div>
-   ${otros ? '' : `<label class="sw"><span>También organiza<small>Puede cambiar los ajustes, confirmar tareas y dar la paga</small></span><input type="checkbox" id="p-o" ${p.org ? 'checked' : ''}></label>`}
+   ${otros ? '' : `<label class="sw"><span>Es padre, madre o responsable<small>Puede añadir tareas, confirmarlas, dar la paga y cambiar los ajustes</small></span><input type="checkbox" id="p-o" ${p.org ? 'checked' : ''}></label>`}
    ${pie('ok-persona', H.i >= 0 && !otros ? '<button class="btn danger" data-a="quitar-persona">Quitar</button>' : '')}`);
 }
 function hTarea() {
@@ -319,6 +320,20 @@ async function avisos(on) {
 }
 
 // ───────────── Acciones ─────────────
+const tareaVacia = () => ({ id: 'x' + Math.random().toString(36).slice(2, 8), n: '', e: '✅', pt: 1, cada: 1, min: 9, max: 120, cu: false, quien: null, on: true });
+async function anadirTarea(t) {
+  enCurso++;
+  try {
+    for (let i = 0; ; i++) {
+      const c = config(); c.tareas.push(t);
+      try { guardarEstado(await pedir({ accion: 'config', v: c.v, config: c })); break; }
+      catch (e) { if (e.status !== 409 || i) throw e; guardarEstado(await pedir()); } // otro padre guardó antes: se añade a lo suyo
+    }
+    const d = S.plan.filter(x => x.t.split('@')[0] === t.id && x.f >= S.hoy).map(x => x.f).sort()[0];
+    toast(d ? `Añadida. Toca ${d === S.hoy ? 'hoy' : d === mas(S.hoy, 1) ? 'mañana' : 'el ' + fechaTxt(d, { weekday: 'long' })}.` : 'Añadida');
+  } catch (e) { toast(e.message); }
+  finally { enCurso--; pintar(); }
+}
 function tocado() { if (paso >= 0) ponerLS('-borrador', C); else { sucio = true; const g = $('#guardar'); if (g) g.hidden = false; } }
 async function copiar(t) { try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch { toast('No se ha podido copiar. Mantén pulsado el texto para copiarlo.'); } }
 const A = {
@@ -362,7 +377,7 @@ const A = {
     if (d.k === 'quien') { const q = quienes(H.t).map(p => p.id), n = q.includes(d.v) ? q.filter(x => x !== d.v) : [...q, d.v]; if (!n.length) { toast('Tiene que poder hacerla alguien'); return; } H.t.quien = n; }
     H.p ? hPersona() : hTarea();
   },
-  'ed-persona': d => { H = { i: +d.i, p: +d.i < 0 ? nueva(C.personas.length) : copia(C.personas[d.i]) }; hPersona(); if (!H.p.n) $('#p-n').focus(); },
+  'ed-persona': d => { H = { i: +d.i, auto: +d.i < 0, p: +d.i < 0 ? nueva(C.personas.length) : copia(C.personas[d.i]) }; hPersona(); if (!H.p.n) $('#p-n').focus(); },
   'ok-persona': () => {
     leerHoja(); const { p, i } = H;
     if (!p.n) { toast('Escribe el nombre'); return; }
@@ -373,8 +388,10 @@ const A = {
     cerrar(); tocado(); pintar();
   },
   'quitar-persona': () => { const [p] = C.personas.splice(H.i, 1); for (const t of C.tareas) if (t.quien) { t.quien = t.quien.filter(x => x !== p.id); if (!t.quien.length) t.quien = null; } cerrar(); tocado(); pintar(); },
-  'ed-tarea': d => { H = { i: +d.i, t: +d.i < 0 ? { id: 'x' + Math.random().toString(36).slice(2, 8), n: '', e: '✅', pt: 1, cada: 1, min: 9, max: 120, cu: false, quien: null, on: true } : copia(C.tareas[d.i]) }; hTarea(); },
-  'ok-tarea': () => { leerHoja(); if (!H.t.n) { toast('Escribe el nombre de la tarea'); return; } if (H.i < 0) C.tareas.push(H.t); else C.tareas[H.i] = { ...H.t }; cerrar(); tocado(); pintar(); },
+  'ed-tarea': d => { H = { i: +d.i, t: +d.i < 0 ? tareaVacia() : copia(C.tareas[d.i]) }; hTarea(); },
+  // Desde la pantalla principal se guarda al momento, sin pasar por los ajustes.
+  'tarea-nueva': () => { C = config(); H = { i: -1, t: tareaVacia(), ya: true }; hTarea(); $('#t-n').focus(); },
+  'ok-tarea': () => { leerHoja(); if (!H.t.n) { toast('Escribe el nombre de la tarea'); return; } if (H.ya) { const t = H.t; cerrar(); anadirTarea(t); return; } if (H.i < 0) C.tareas.push(H.t); else C.tareas[H.i] = { ...H.t }; cerrar(); tocado(); pintar(); },
   'quitar-tarea': () => { C.tareas.splice(H.i, 1); cerrar(); tocado(); pintar(); },
   paso: async (d, b) => {
     const n = +d.n;
@@ -400,7 +417,7 @@ const A = {
   descartar: () => { C = null; sucio = false; pintar(); cargar(); },
   guardar: async (d, b) => {
     b.disabled = true; enCurso++;
-    try { guardarEstado(await pedir({ accion: 'config', v: S.v, config: C })); C = null; sucio = false; toast('Cambios guardados'); }
+    try { guardarEstado(await pedir({ accion: 'config', v: C.v, config: C })); C = null; sucio = false; toast('Cambios guardados'); }
     catch (e) { toast(e.message); if (e.status === 409) { try { guardarEstado(await pedir()); } catch {} C = null; sucio = false; } }
     finally { enCurso--; pintar(); }
   },
@@ -418,7 +435,10 @@ function cambio(e) {
   tocado();
   if (e.type === 'change' && i.type !== 'text' && i.type !== 'number') pintar();
 }
-document.addEventListener('input', e => { if (e.target.type === 'text' || e.target.type === 'number') cambio(e); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'p-o' && H) H.auto = false;
+  if (e.target.id === 'p-e' && H?.auto && $('#p-o')) $('#p-o').checked = +e.target.value >= 25;
+  if (e.target.type === 'text' || e.target.type === 'number') cambio(e); });
 document.addEventListener('change', e => { if (e.target.type !== 'text' && e.target.type !== 'number') cambio(e); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('dialog input')) { e.preventDefault(); $('#hoja .main')?.click(); } });
 $('#hoja').addEventListener('close', () => { H = null; });
