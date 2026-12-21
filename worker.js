@@ -553,7 +553,8 @@ const TAREAS_IDS = ['perros-m', 'perros-t', 'lavadora', 'destender', 'basura', '
 const TAREAS_PERSONAS = ['claudia', 'carlos', 'cris', 'mama', 'papa'];
 const TAREAS_NOMBRES = { claudia: 'Claudia', carlos: 'Carlos', cris: 'Cris', mama: 'Mamá', papa: 'Papá' };
 const TAREAS_TEXTO = { 'perros-m': 'sacar a los perros por la mañana', 'perros-t': 'sacar a los perros por la tarde', lavadora: 'poner la lavadora y tender',
-  destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar' };
+  destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar', compra: 'hacer la compra' };
+const esDomingo = f => new Date(f + 'T12:00:00Z').getUTCDay() === 0;
 async function vapidClaves(db) {
   const f = await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first();
   if (f) return JSON.parse(f.v);
@@ -583,6 +584,13 @@ async function tareas(request, env, url, json, ctx) {
     const pl = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha >= ? AND fecha <= ?').bind(casa, desde, hoyMadrid()).all()).results;
     for (const r of pl) (out.plan[r.fecha] ||= {})[r.tarea] = r.persona;
     out.pagas = await tareasPagas(db, casa);
+    // Comidas elegidas (con quién y si ya se han comprado) y platos propios de la casa, para no reescribir sus ingredientes.
+    const cs = (await db.prepare('SELECT fecha, turno, plato, ingredientes, persona, comprada FROM tareas_comidas WHERE casa = ? AND fecha >= ? ORDER BY fecha, turno').bind(casa, desde).all()).results;
+    out.comidas = cs.map(r => ({ ...r, ingredientes: JSON.parse(r.ingredientes) }));
+    const ps = (await db.prepare('SELECT plato, ingredientes FROM tareas_comidas WHERE casa = ? ORDER BY creado DESC LIMIT 300').bind(casa).all()).results;
+    const vistos = new Map();
+    for (const r of ps) if (!vistos.has(r.plato.toLowerCase())) vistos.set(r.plato.toLowerCase(), { plato: r.plato, ingredientes: JSON.parse(r.ingredientes) });
+    out.platos = [...vistos.values()];
     return out;
   };
   const avisar = (casa, menos, cuerpo, soloEndpoint = null) => {
@@ -636,6 +644,7 @@ async function tareas(request, env, url, json, ctx) {
   }
   if (b.accion === 'pagar') {
     fecha(b.semana); persona(b.persona);
+    if (!TAREAS_PADRES.includes(b.quien)) throw ferr(403, 'La paga la marcan mamá o papá');
     if (b.pagada) await db.prepare('INSERT OR REPLACE INTO tareas_pagas (casa, semana, persona, pagada) VALUES (?, ?, ?, ?)').bind(b.c, b.semana, b.persona, new Date().toISOString()).run();
     else await db.prepare('DELETE FROM tareas_pagas WHERE casa = ? AND semana = ? AND persona = ?').bind(b.c, b.semana, b.persona).run();
     return json(await leer(b.c));
@@ -666,6 +675,36 @@ async function tareas(request, env, url, json, ctx) {
     }
     return json(await leer(b.c));
   }
+  // Comidas: solo se eligen en domingo, para la semana siguiente. El primero que elige un hueco se lo queda.
+  if (b.accion === 'comida') {
+    const f = fecha(b.fecha), hoy = hoyMadrid(), quien = persona(b.quien);
+    if (!['comida', 'cena'].includes(b.turno)) throw ferr(400, 'Petición no válida');
+    if (!esDomingo(hoy)) throw ferr(403, 'Las comidas solo se eligen los domingos');
+    if (f <= hoy || f > sumaDias(hoy, 7)) throw ferr(403, 'Solo se eligen las comidas de la semana que viene');
+    const plato = typeof b.plato === 'string' ? b.plato.trim().slice(0, 60) : '';
+    if (!plato || !Array.isArray(b.ingredientes)) throw ferr(400, 'Falta el plato');
+    const ing = b.ingredientes.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean).slice(0, 40);
+    const r = await db.prepare('INSERT OR IGNORE INTO tareas_comidas (casa, fecha, turno, plato, ingredientes, persona, creado) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(b.c, f, b.turno, plato, JSON.stringify(ing), quien, new Date().toISOString()).run();
+    if (!r.meta?.changes) {
+      const ya = await db.prepare('SELECT plato, persona FROM tareas_comidas WHERE casa = ? AND fecha = ? AND turno = ?').bind(b.c, f, b.turno).first();
+      throw ferr(409, `Ese hueco ya está elegido: ${ya.plato} (${TAREAS_NOMBRES[ya.persona]})`);
+    }
+    return json(await leer(b.c));
+  }
+  // Compra de Papá: se marcan los huecos que salían en su lista; lo que se elija después vuelve a salir como pendiente.
+  if (b.accion === 'compra') {
+    const hoy = hoyMadrid();
+    if (b.quien !== 'papa') throw ferr(403, 'La compra la marca Papá');
+    if (b.fecha !== hoy) throw ferr(403, 'La compra solo se marca en el día de hoy');
+    const huecos = (Array.isArray(b.huecos) ? b.huecos : []).slice(0, 40).map(h => String(h).split('|')).filter(([f, t]) => esFecha(f) && ['comida', 'cena'].includes(t));
+    if (!huecos.length) throw ferr(400, 'Petición no válida');
+    const rs = await db.batch(huecos.map(([f, t]) => b.hecho
+      ? db.prepare('UPDATE tareas_comidas SET comprada = ? WHERE casa = ? AND fecha = ? AND turno = ? AND comprada IS NULL').bind(hoy, b.c, f, t)
+      : db.prepare('UPDATE tareas_comidas SET comprada = NULL WHERE casa = ? AND fecha = ? AND turno = ? AND comprada = ?').bind(b.c, f, t, hoy)));
+    if (b.hecho && rs.some(r => r.meta?.changes)) avisar(b.c, 'papa', `${TAREAS_NOMBRES.papa} ha terminado: ${TAREAS_TEXTO.compra} ✅`);
+    return json(await leer(b.c));
+  }
   if (!esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
   if (b.accion === 'marcar') {
     if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
@@ -688,6 +727,8 @@ async function tareas(request, env, url, json, ctx) {
 }
 
 const TAREAS_PAGA = ['carlos', 'cris'];
+const TAREAS_PADRES = ['mama', 'papa'];
+const TAREAS_AVISO_PAGA = '2026-12-25'; // primer viernes con aviso de paga
 const TAREAS_EUROS = { carlos: 20, cris: 15 };
 const euros = n => (Math.round(n * 100) / 100).toLocaleString('es-ES', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const TAREAS_UMBRAL = 0.75;
@@ -704,6 +745,7 @@ async function tareasEsquema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_pagas (casa TEXT, semana TEXT, persona TEXT, pagada TEXT, PRIMARY KEY (casa, semana, persona))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_comidas (casa TEXT, fecha TEXT, turno TEXT, plato TEXT, ingredientes TEXT, persona TEXT, creado TEXT, comprada TEXT, PRIMARY KEY (casa, fecha, turno))'),
   ]);
   tareasEsquemaListo = true;
 }
@@ -716,7 +758,7 @@ const diaTexto = f => {
 const listaTexto = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
 
 // filtro: { menos: persona } | { solo: persona } | { endpoint }
-async function tareasPush(db, casa, filtro, cuerpo) {
+async function tareasPush(db, casa, filtro, cuerpo, extra = {}) {
   try {
     let st;
     if (filtro.endpoint) st = db.prepare('SELECT endpoint, p256dh, auth FROM tareas_subs WHERE casa = ? AND endpoint = ?').bind(casa, filtro.endpoint);
@@ -725,7 +767,7 @@ async function tareasPush(db, casa, filtro, cuerpo) {
     const subs = (await st.all()).results;
     if (!subs.length) return 0;
     const v = await vapidClaves(db);
-    const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now() + Math.random(), url: './' });
+    const payload = JSON.stringify({ title: 'Tareas de casa', body: cuerpo, tag: 'tareas-' + Date.now() + Math.random(), url: './', ...extra });
     let ok = 0;
     await Promise.all(subs.map(async s => {
       try {
@@ -738,13 +780,21 @@ async function tareasPush(db, casa, filtro, cuerpo) {
   } catch { return 0; }
 }
 
-// Cuentas de la semana (lunes a domingo) de cada persona: asignadas, hechas y perdidas (días ya pasados sin hacer).
-async function tareasSemana(db, casa, hoy, lunesFijo = null) {
-  const dow = new Date(hoy + 'T12:00:00Z').getUTCDay();
-  const lunes = lunesFijo || sumaDias(hoy, -((dow + 6) % 7)), domingo = sumaDias(lunes, 6);
-  const plan = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
-  const asig = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results;
-  const hechas = new Set((await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, lunes, domingo).all()).results.map(r => r.fecha + '|' + r.tarea));
+// Semana de la paga: de sábado a viernes, y se paga ese viernes. Hasta el 20 de diciembre de 2026 iba de lunes a domingo;
+// la del cambio es corta (lunes 21 a viernes 25) para no contar ningún día dos veces.
+function semanaPaga(f) {
+  const dow = new Date(f + 'T12:00:00Z').getUTCDay();
+  if (f < '2026-12-21') { const l = sumaDias(f, -((dow + 6) % 7)); return [l, sumaDias(l, 6)]; }
+  if (f <= '2026-12-25') return ['2026-12-21', '2026-12-25'];
+  const s = sumaDias(f, -((dow + 1) % 7));
+  return [s, sumaDias(s, 6)];
+}
+// Cuentas de la semana de la paga de cada persona: asignadas, hechas y perdidas (días ya pasados sin hacer).
+async function tareasSemana(db, casa, hoy, dia = hoy) {
+  const [ini, fin] = semanaPaga(dia);
+  const plan = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results;
+  const asig = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_asig WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results;
+  const hechas = new Set((await db.prepare('SELECT fecha, tarea FROM tareas_hechas WHERE casa = ? AND fecha BETWEEN ? AND ?').bind(casa, ini, fin).all()).results.map(r => r.fecha + '|' + r.tarea));
   const ov = new Map(asig.map(r => [r.fecha + '|' + r.tarea, r.persona]));
   const st = {}, hoyPend = {};
   for (const r of plan) {
@@ -769,6 +819,34 @@ function pagaTexto(p, x) {
   return `Ahora cobrarías ${euros(pagaEuros(p, x))} de ${total}; para la entera te faltan ${faltan} tarea${faltan === 1 ? '' : 's'}.`;
 }
 
+// Aviso de la paga para mamá y papá: el viernes a las 20:00 dice si está pagada la semana que acaba ese día;
+// si queda algo sin pagar, se repite cada día hasta que uno de los dos lo marque (en la app o en el propio aviso).
+async function avisoPaga(db, casa, hoy) {
+  if (hoy < TAREAS_AVISO_PAGA) return;
+  const viernes = new Date(hoy + 'T12:00:00Z').getUTCDay() === 5;
+  const tocan = (await tareasPagas(db, casa)).filter(r => r.fin <= hoy);
+  const deben = tocan.filter(r => !r.pagada && r.euros > 0);
+  if (!deben.length) {
+    const ult = tocan.filter(r => r.semana === tocan[0].semana);
+    if (viernes && ult.length) {
+      const t = ult.some(r => r.euros > 0) ? 'La paga de esta semana ya está pagada ✅' : 'Esta semana no hay paga: ni Carlos ni Cris han hecho tareas.';
+      await Promise.all(TAREAS_PADRES.map(p => tareasPush(db, casa, { solo: p }, t, { url: './#pagas' })));
+    }
+    return;
+  }
+  const quien = TAREAS_PAGA.filter(p => deben.some(r => r.persona === p));
+  const partes = quien.map(p => {
+    const rs = deben.filter(r => r.persona === p), total = euros(rs.reduce((a, r) => a + r.euros, 0));
+    return rs.length > 1 ? `${TAREAS_NOMBRES[p]} ${total} (${rs.length} semanas)`
+      : `${TAREAS_NOMBRES[p]} ${total}${rs[0].euros < TAREAS_EUROS[p] ? ` de ${euros(TAREAS_EUROS[p])}` : ' (paga entera)'}`;
+  });
+  await Promise.all(TAREAS_PADRES.map(p => tareasPush(db, casa, { solo: p }, `Paga sin pagar: ${listaTexto(partes)}. Márcala cuando la deis.`, {
+    url: './#pagas',
+    actions: quien.map(q => ({ action: q, title: `${TAREAS_NOMBRES[q]}: pagada` })),
+    pagar: { c: casa, quien: p, semanas: Object.fromEntries(quien.map(q => [q, deben.filter(r => r.persona === q).map(r => r.semana)])) },
+  })));
+}
+
 async function tareasCron(env) {
   const db = env.DB;
   if (!db) return;
@@ -776,13 +854,15 @@ async function tareasCron(env) {
   const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   const [hh, mm] = ahora.split(':').map(Number);
   const hoy = hoyMadrid();
-  const domingo = new Date(hoy + 'T12:00:00Z').getUTCDay() === 0;
-  const recordatorio = hh === 20 && mm < 30, resumen = domingo && hh === 22 && mm >= 30;
-  if (!recordatorio && !resumen) return;
+  // El resumen sale el sábado: lo del viernes aún se puede marcar hasta las 12:00.
+  const recordatorio = hh === 20 && mm < 30, resumen = recordatorio && new Date(hoy + 'T12:00:00Z').getUTCDay() === 6;
+  if (!recordatorio) return;
   const casas = (await db.prepare('SELECT DISTINCT casa FROM tareas_subs').all()).results.map(r => r.casa);
   for (const casa of casas) {
     const { st, hoyPend } = await tareasSemana(db, casa, hoy);
     if (recordatorio) {
+      const compra = await db.prepare("SELECT 1 FROM tareas_comidas WHERE casa = ? AND fecha >= ? AND comprada IS NULL AND ingredientes != '[]' LIMIT 1").bind(casa, hoy).first();
+      if (compra) (hoyPend.papa ||= []).push('compra');
       for (const [p, ts] of Object.entries(hoyPend)) {
         let txt = `Te falta hacer hoy: ${listaTexto(ts.map(t => TAREAS_TEXTO[t]))}.`;
         if (TAREAS_PAGA.includes(p) && st[p]) {
@@ -794,9 +874,11 @@ async function tareasCron(env) {
         }
         await tareasPush(db, casa, { solo: p }, txt);
       }
+      await avisoPaga(db, casa, hoy);
     }
     if (resumen) {
-      const partes = Object.entries(st).map(([p, x]) => {
+      const { st: cerrada } = await tareasSemana(db, casa, hoy, sumaDias(hoy, -1));
+      const partes = Object.entries(cerrada).map(([p, x]) => {
         const pct = x.total ? Math.round(x.hechas / x.total * 100) : 100;
         const paga = TAREAS_PAGA.includes(p) ? (pagaPct(x) === 100 ? ` ✅ paga entera (${euros(TAREAS_EUROS[p])})` : ` 💸 ${euros(pagaEuros(p, x))} de ${euros(TAREAS_EUROS[p])}`) : '';
         return `${TAREAS_NOMBRES[p]} ${pct} %${paga}`;
@@ -814,18 +896,19 @@ function tareasSeMarca(f) {
   const hh = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   return hh < 12;
 }
-// Historial de pagas: una fila por semana (de lunes a domingo) y persona con paga, desde que empezó la app.
+// Historial de pagas: una fila por semana (de sábado a viernes) y persona con paga, desde que empezó la app.
 async function tareasPagas(db, casa) {
   const hoy = hoyMadrid();
-  const lunesDe = f => sumaDias(f, -((new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7));
   const pagadas = new Map((await db.prepare('SELECT semana, persona, pagada FROM tareas_pagas WHERE casa = ?').bind(casa).all()).results.map(r => [r.semana + '|' + r.persona, r.pagada]));
   const out = [];
-  for (let l = lunesDe(hoy), n = 0; l >= lunesDe(TAREAS_INICIO) && n < 12; l = sumaDias(l, -7), n++) {
-    const { st } = await tareasSemana(db, casa, l < lunesDe(hoy) ? sumaDias(l, 7) : hoy, l);
+  for (let dia = hoy, n = 0; dia >= TAREAS_INICIO && n < 12; n++) {
+    const [l, fin] = semanaPaga(dia);
+    const { st } = await tareasSemana(db, casa, hoy, dia);
+    dia = sumaDias(l, -1);
     for (const p of TAREAS_PAGA) {
       const x = st[p] || { total: 0, hechas: 0 };
-      out.push({ semana: l, persona: p, total: x.total, hechas: x.hechas, euros: Math.round(pagaEuros(p, x) * 100) / 100,
-        enCurso: l === lunesDe(hoy), pagada: pagadas.get(l + '|' + p) || null });
+      out.push({ semana: l, fin, persona: p, total: x.total, hechas: x.hechas, euros: Math.round(pagaEuros(p, x) * 100) / 100,
+        enCurso: n === 0, pagada: pagadas.get(l + '|' + p) || null });
     }
   }
   return out;

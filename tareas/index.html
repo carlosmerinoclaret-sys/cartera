@@ -69,7 +69,7 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .who .big{width:56px;height:56px;font-size:28px}
 .empty{padding:22px;text-align:center;color:var(--soft);font-weight:600}
 .days{display:grid;gap:8px}
-.day{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.day{display:grid;grid-template-columns:8.6em minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .day b{white-space:nowrap}.day span{color:var(--soft)}
 .bars{display:grid;gap:10px}
 .bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-weight:800}
@@ -78,13 +78,32 @@ h2{font-size:22px;font-weight:800;margin:28px 0 10px}
 .pl{margin:-6px 0 4px 6.2em;font-size:13px}
 .paga{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
 .ph{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}.ph span{font-weight:800;white-space:nowrap}
-.track.big{height:18px;width:100%;display:block}
+.track.big{transform:none;height:18px;width:100%;display:block}
 .paga p{margin:8px 0 0;font-size:15px}.paga p.bad{color:#d1344b;font-weight:700}
 .fill{height:100%;background:var(--c);border-radius:99px;transition:width .4s}
 .num{text-align:right}
 .foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .note{font-size:14px;color:var(--soft)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;max-width:90vw}
+.sem{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sem b{text-align:center}
+.cal{display:grid;gap:10px}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.cd.hoy{border:2px solid var(--ink)}
+.cd h3{margin:0 0 8px;font:800 17px/1.2 "Baloo 2",sans-serif}
+.ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hu{font:inherit;color:var(--ink);text-align:start;border:1px solid var(--line);border-inline-start:6px solid var(--c,var(--line));background:var(--bg);border-radius:12px;min-height:72px;padding:8px 10px;overflow-wrap:anywhere}
+button.hu{cursor:pointer}.hu.sel{border-color:var(--ink)}
+.hu.libre{border:2px dashed var(--c);background:transparent}
+.hu small{display:block;color:var(--soft);font-weight:700;font-size:13px}.hu b{display:block;line-height:1.25}
+.cal .panel{margin-top:10px}
+.panel label{display:block;font-weight:800;margin:10px 0 4px}
+.panel input,.panel textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+.pick.pl2{max-height:230px;overflow-y:auto}
+.lista{margin:0;padding:2px 12px 12px 68px;list-style:none;columns:2;column-gap:18px}
+.lista li{break-inside:avoid;padding:4px 0;border-bottom:1px dashed var(--line)}
+.lista.uno{padding:4px 0 0}
+@media(max-width:480px){.lista{columns:1}}
 :focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}
 </style>
@@ -110,6 +129,7 @@ const TASKS=[
 const P=id=>PEOPLE.find(p=>p.id===id);
 const T=id=>TASKS.find(t=>t.id===id);
 const ANCHOR=dayNum(new Date(2026,11,3));
+const CAMBIO=dayNum(new Date(2026,11,26)); // primer sábado con semanas de sábado a viernes
 const SERVER='https://cartera.carlosmerinoclaret.workers.dev';
 const CASA='iWVVwaCPOEEWu20S';
 const LS='tareas-casa';
@@ -118,7 +138,7 @@ try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&c.done)S=c}catch(
 let offset=0,busy=0,sw=null;
 let YO='';try{YO=localStorage.getItem(LS+'-yo')||''}catch(e){}
 if(!PEOPLE.some(p=>p.id===YO))YO='';
-function norm(){S.plan=S.plan||{};S.pagas=S.pagas||[];S.done=S.done||{};S.reroll=S.reroll||{};S.asig=S.asig||{};S.cambios=(S.cambios||[]).filter(c=>P(c.de)&&P(c.para)&&T(c.t1)&&T(c.t2))}
+function norm(){S.comidas=S.comidas||[];S.platos=S.platos||[];S.plan=S.plan||{};S.pagas=S.pagas||[];S.done=S.done||{};S.reroll=S.reroll||{};S.asig=S.asig||{};S.cambios=(S.cambios||[]).filter(c=>P(c.de)&&P(c.para)&&T(c.t1)&&T(c.t2))}
 norm();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -149,10 +169,10 @@ const memo=new Map();
 function basePlan(d){
  const n=dayNum(d),k=keyOf(d),sig=k+':'+JSON.stringify(S.reroll);
  if(memo.has(sig))return memo.get(sig);
- // Carga de la semana (desde el lunes) para repartir de forma justa.
+ // Carga de la semana (la de la paga) para repartir de forma justa.
  const dow=d.getDay();
  const carga={};PEOPLE.forEach(p=>carga[p.id]=0);
- if(dow!==1)Object.assign(carga,basePlan(addDays(d,-1)).carga);
+ if(n<CAMBIO?dow!==1:dow!==6)Object.assign(carga,basePlan(addDays(d,-1)).carga);
  const tasks=TASKS.filter(t=>!t.every||(((n-ANCHOR)%t.every)+t.every)%t.every===0);
  const r=rng(n*7919+(S.reroll[k]||0)*104729+13);
  // Primero las más restringidas y las más pesadas.
@@ -203,11 +223,12 @@ function taskRow(x,d,showMag){
   ${showMag?`<span class="mag">${esc(x.p.n)}</span>`:''}${canSw?`<button class="swb" data-sw="${x.t.id}">Cambiar</button>`:''}</div>`;
 }
 
-const PAGA=['carlos','cris'],EUROS={carlos:20,cris:15},UMBRAL=.75,INICIO=dayNum(new Date(2026,11,3)); // la app empezó el 3 de diciembre
+const PAGA=['carlos','cris'],EUROS={carlos:20,cris:15},UMBRAL=.75;
+// Semana de la paga: de sábado a viernes. La del cambio es corta: del lunes 21 al viernes 25 de diciembre de 2026.
 function semana(){
- const now=new Date(),hoy=dayNum(now),lunes=addDays(now,-((now.getDay()+6)%7));
+ const now=new Date(),hoy=dayNum(now),corta=hoy<CAMBIO,ini=corta?new Date(2026,11,21):addDays(now,-((now.getDay()+1)%7));
  const st={};PEOPLE.forEach(p=>st[p.id]={total:0,hechas:0,perdidas:0});
- for(let i=0;i<7;i++){const d=addDays(lunes,i);if(dayNum(d)<INICIO)continue;for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
+ for(let i=0;i<(corta?5:7);i++){const d=addDays(ini,i);for(const x of plan(d)){const s=st[x.p.id];s.total++;if(isDone(d,x.t.id))s.hechas++;else if(dayNum(d)<hoy)s.perdidas++}}
  return st;
 }
 // Paga: del 75 % para arriba, entera; por debajo, el porcentaje de tareas hechas.
@@ -223,7 +244,7 @@ function pagaCard(me){
  const t=pg?(g.ok?`Paga entera asegurada: ${eur(EUROS[me.id])}.`:g.imposible?`Ya no llegas a la paga entera: como mucho cobrarás ${cobro(me.id,g.fmax)} de ${eur(EUROS[me.id])}.`:`Ahora mismo cobrarías ${cobro(me.id,g.frac)} de ${eur(EUROS[me.id])}. Para la paga entera te ${g.faltan===1?'falta 1 tarea':'faltan '+g.faltan+' tareas'}.`):'Tus tareas de esta semana.';
  return `<div class="paga" style="--c:${me.c}"><div class="ph"><b>${pg?'Paga de la semana · '+eur(EUROS[me.id]):'Esta semana'}</b><span>${x.hechas} de ${x.total} · ${g.pct} %</span></div>
   <div class="track big">${pg?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div>
-  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de lunes a domingo) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
+  <p class="${pg&&g.imposible&&!g.ok?'bad':''}">${esc(t)}${pg?' Con el 75 % de tus tareas (de sábado a viernes) cobras la paga entera; por debajo, el porcentaje que hagas.':''}</p></div>`;
 }
 
 function chooser(){
@@ -237,35 +258,38 @@ function render(){
  const me=PEOPLE.find(p=>p.id===who);
  const d=today(),pl=plan(d);
  if(who==='pagas'){pagasView();return}
- const tabs=`<nav class="tabs"><a href="#" class="${me?'':'on'}">Todos</a><a href="#pagas">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
+ const tabs=`<nav class="tabs"><a href="#" class="${me||who==='comidas'?'':'on'}">Todos</a><a href="#comidas" class="${who==='comidas'?'on':''}">Comidas</a><a href="#pagas">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}" class="${me&&me.id===p.id?'on':''}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
+ if(who==='comidas'){comidasView(tabs);return}
  const top=`<div class="top"><h1>${me?'Tareas de '+esc(me.n):'Tareas de casa'}</h1>
   <div class="datebar"><button id="prev" aria-label="Día anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Día siguiente">›</button></div></div>
   <p class="sub">${esc(dayLabel(d))} · ${d.toLocaleDateString('es-ES',{day:'numeric',month:'long'})}${pl.some(x=>x.t.id==='banos')?' · toca baños':''}</p>`;
  let body='';
  if(me){
   const mine=pl.filter(x=>x.p.id===me.id);
-  const left=mine.filter(x=>!isDone(d,x.t.id)).length;
-  body+=`<div class="hero" style="--c:${me.c}"><div class="big">${esc(me.n[0])}</div><div><b>${mine.length?(left?`Te ${left===1?'queda 1 tarea':'quedan '+left+' tareas'}`:'¡Todo hecho!'):'Hoy libras'}</b><div class="tm">${mine.length} asignada${mine.length===1?'':'s'} ${dayLabel(d).toLowerCase()==='hoy'?'hoy':'este día'}</div></div></div>`;
+  const cp=me.id==='papa'?compra(d):null,tot=mine.length+(cp?1:0);
+  const left=mine.filter(x=>!isDone(d,x.t.id)).length+(cp&&!cp.done?1:0);
+  body+=`<div class="hero" style="--c:${me.c}"><div class="big">${esc(me.n[0])}</div><div><b>${tot?(left?`Te ${left===1?'queda 1 tarea':'quedan '+left+' tareas'}`:'¡Todo hecho!'):'Hoy libras'}</b><div class="tm">${tot} asignada${tot===1?'':'s'} ${dayLabel(d).toLowerCase()==='hoy'?'hoy':'este día'}</div></div></div>`;
   body+=pagaCard(me);
   body+=reqs(me);
-  body+=`<div class="board">${mine.length?mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
+  body+=`<div class="board">${tot?(cp?compraRow(d,false):'')+mine.map(x=>taskRow(x,d,false)).join(''):'<div class="empty">Nada asignado este día.</div>'}</div>`;
   body+=panel(me,d);
   if(me.id===YO)body+=avisosHtml(me);
   else body+=`<p class="tm">Estás viendo las tareas de ${esc(me.n)}. Solo ${esc(me.n)} puede marcarlas desde su móvil.</p>`;
-  body+=`<h2>Próximos días</h2><div class="days">${[1,2,3,4,5,6].map(i=>{const dd=addDays(d,i);const m=plan(dd).filter(x=>x.p.id===me.id);return `<div class="day"><b>${esc(dayLabel(dd))}</b><span>${m.length?m.map(x=>esc(x.t.n)).join(' · '):'Libre'}</span></div>`}).join('')}</div>`;
+  body+=`<h2>Próximos días</h2><div class="days">${[1,2,3,4,5,6].map(i=>{const dd=addDays(d,i);const m=plan(dd).filter(x=>x.p.id===me.id).map(x=>x.t.n);if(me.id==='papa'){const c=compra(dd);if(c&&!c.done)m.unshift('Compra')}return `<div class="day"><b>${esc(dayLabel(dd))}</b><span>${m.length?m.map(esc).join(' · '):'Libre'}</span></div>`}).join('')}</div>`;
  }else{
-  body+=`<div class="board">${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
+  body+=`<div class="board">${compraRow(d,true)}${pl.map(x=>taskRow(x,d,true)).join('')}</div>`;
   if(S.cambios.length)body+=`<h2>Cambios pendientes</h2>${S.cambios.map(c=>`<div class="req" style="--c:${P(c.para).c}"><p><b>${esc(P(c.de).n)}</b> propone a <b>${esc(P(c.para).n)}</b> cambiar ${esc(T(c.t1).n)} (${esc(kLabel(c.f1))}) por ${esc(T(c.t2).n)} (${esc(kLabel(c.f2))}).</p></div>`).join('')}`;
   const st=semana();
   body+=`<h2>Esta semana</h2><div class="bars">${PEOPLE.map(p=>{const x=st[p.id],g=paga(x);return `<div class="bar" style="--c:${p.c}"><span>${esc(p.n)}</span><div class="track">${PAGA.includes(p.id)?'<i class="goal"></i>':''}<div class="fill" style="width:${x.total?x.hechas/x.total*100:0}%"></div></div><span class="num">${g.pct} %</span></div>${PAGA.includes(p.id)?`<div class="tm pl">${g.ok?'Paga entera: '+eur(EUROS[p.id]):'Ahora: '+cobro(p.id,g.frac)+' de '+eur(EUROS[p.id])+' · le faltan '+g.faltan+' para la entera'}</div>`:''}`}).join('')}</div><p class="tm">La raya marca el 75 %: quien lo pasa cobra la paga entera; por debajo, cobra el porcentaje de tareas que haya hecho. Cada uno marca sus tareas desde su sección.</p>`;
  }
- body+=`<div class="foot"><span class="note">Este móvil es de <b>${esc(P(YO).n)}</b>. <button class="link" id="cambiaYo">Cambiar</button></span><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Papá solo tiene tareas el fin de semana, y sencillas. Carlos no saca a los perros por la tarde los días de entreno, el sábado solo tiene una tarea ligera y el domingo no tiene nada por la mañana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 20:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
+ body+=`<div class="foot"><span class="note">Este móvil es de <b>${esc(P(YO).n)}</b>. <button class="link" id="cambiaYo">Cambiar</button></span><span class="note">El reparto es aleatorio pero justo: tiene en cuenta lo que pesa cada tarea y lo que lleva cada uno en la semana. Los baños tocan cada tres días. Para cambiar una tarea, entra en tu sección y pulsa «Cambiar»; la otra persona lo acepta desde la suya. A las 20:00 llega un recordatorio a quien tenga tareas pendientes.</span></div>`;
  $('#root').innerHTML=tabs+top+body;
  $('#prev').onclick=()=>{offset--;render()};
  $('#next').onclick=()=>{offset++;render()};
  $('#hoy').onclick=()=>{offset=0;render()};
  if($('#reroll'))$('#reroll').onclick=()=>{const k=keyOf(d);S.reroll[k]=(S.reroll[k]||0)+1;delete S.done[k];delete S.asig[k];S.cambios=S.cambios.filter(c=>c.f1!==k&&c.f2!==k);render();send({accion:'sortear',fecha:k}).then(subirPlan)};
- document.querySelectorAll('.chk').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
+ document.querySelectorAll('.chk[data-t]').forEach(b=>b.onclick=()=>{const k=keyOf(d),id=b.dataset.t;S.done[k]=S.done[k]||{};const h=!S.done[k][id];if(h)S.done[k][id]=true;else delete S.done[k][id];render();send({accion:'marcar',fecha:k,tarea:id,hecho:h,quien:b.dataset.p})});
+ bindCompra(d);
  bindSwap(me,d);
  if(me&&me.id===YO)bindAvisos(me);
  const cy=$('#cambiaYo');if(cy)cy.onclick=()=>{YO='';try{localStorage.removeItem(LS+'-yo')}catch(e){}sw=null;render()};
@@ -344,26 +368,175 @@ function bindAvisos(me){
  if(pr)pr.onclick=async()=>{try{const m=avMem();const r=await post({accion:'probar',endpoint:m&&m.endpoint});toast(r.ok?'Aviso enviado: debería llegarte ahora':'No se pudo enviar el aviso')}catch(e){toast(e.message)}};
 }
 
+// Platos con sus ingredientes para 4. Aceite, sal y especias básicas se dan por hechos.
+const CATALOGO=`Lentejas con chorizo=Lentejas: 400 g, Chorizo: 1, Zanahorias: 2, Patatas: 2, Cebollas: 1, Pimientos verdes: 1
+Potaje de garbanzos=Garbanzos cocidos: 2 botes, Espinacas: 300 g, Bacalao desalado: 300 g, Cebollas: 1, Tomates: 2
+Puchero=Garbanzos: 300 g, Pollo: 500 g, Ternera para guisar: 300 g, Tocino: 100 g, Zanahorias: 2, Patatas: 2, Puerros: 1, Fideos: 200 g
+Alubias con verduras=Alubias cocidas: 2 botes, Zanahorias: 2, Pimientos verdes: 1, Cebollas: 1, Tomates: 2
+Macarrones con carne y tomate=Macarrones: 400 g, Carne picada: 400 g, Tomate frito: 1 bote, Cebollas: 1, Queso rallado: 100 g
+Espaguetis carbonara=Espaguetis: 400 g, Bacon: 200 g, Huevos: 4, Queso parmesano: 100 g
+Pasta con atún=Macarrones: 400 g, Atún: 3 latas, Tomate frito: 1 bote
+Lasaña=Placas de lasaña: 1 paquete, Carne picada: 500 g, Tomate frito: 1 bote, Bechamel: 1 brik, Queso rallado: 150 g, Cebollas: 1
+Arroz con pollo=Arroz: 400 g, Pollo: 600 g, Pimientos rojos: 1, Tomates: 2, Guisantes: 150 g
+Paella de marisco=Arroz: 400 g, Gambas: 300 g, Mejillones: 500 g, Calamares: 300 g, Pimientos rojos: 1, Tomates: 2, Caldo de pescado: 1 l
+Arroz a la cubana=Arroz: 400 g, Huevos: 4, Tomate frito: 1 bote, Plátanos: 4
+Pollo asado con patatas=Pollo entero: 1, Patatas: 6, Cebollas: 2, Limones: 1
+Pechuga a la plancha con ensalada=Pechuga de pollo: 600 g, Lechuga: 1, Tomates: 3, Pepinos: 1
+Pollo al curry con arroz=Pechuga de pollo: 600 g, Leche de coco: 1 lata, Curry: 1 bote, Arroz: 300 g, Cebollas: 1
+Filetes empanados=Filetes de pollo: 600 g, Huevos: 2, Pan rallado: 200 g, Patatas: 4
+Solomillo al whisky=Solomillo de cerdo: 700 g, Ajos: 1 cabeza, Limones: 1, Whisky: 1 vaso, Patatas: 5
+Carne con tomate=Magro de cerdo: 700 g, Tomate triturado: 1 bote, Cebollas: 1, Pimientos verdes: 1
+Albóndigas en salsa=Carne picada: 600 g, Huevos: 1, Pan rallado: 100 g, Tomate frito: 1 bote, Cebollas: 1, Zanahorias: 1
+Ternera guisada=Ternera para guisar: 700 g, Patatas: 4, Zanahorias: 3, Cebollas: 1, Guisantes: 150 g
+Salmón al horno=Salmón: 4 lomos, Patatas: 4, Limones: 1, Cebollas: 1
+Merluza con verduras=Merluza: 4 lomos, Calabacines: 1, Zanahorias: 2, Patatas: 3
+Pescado frito=Pescado para freír: 800 g, Harina: 200 g, Limones: 2, Lechuga: 1, Tomates: 2
+Tortilla de patatas=Huevos: 8, Patatas: 5, Cebollas: 1
+Tortilla francesa con ensalada=Huevos: 8, Lechuga: 1, Tomates: 2, Atún: 2 latas
+Huevos fritos con patatas=Huevos: 8, Patatas: 5
+Revuelto de champiñones y jamón=Huevos: 8, Champiñones: 400 g, Jamón serrano: 100 g, Ajos: 1 cabeza
+Ensalada César=Lechuga romana: 1, Pechuga de pollo: 400 g, Pan tostado: 1 bolsa, Queso parmesano: 80 g, Salsa César: 1 bote
+Ensalada de pasta=Pasta: 400 g, Atún: 2 latas, Tomates cherry: 250 g, Maíz: 1 lata, Huevos: 3, Aceitunas: 1 lata
+Ensaladilla rusa=Patatas: 5, Zanahorias: 2, Guisantes: 150 g, Atún: 3 latas, Huevos: 3, Mayonesa: 1 bote
+Salmorejo=Tomates: 8, Pan: 1 barra, Ajos: 1 cabeza, Huevos: 2, Jamón serrano: 100 g
+Gazpacho=Tomates: 8, Pepinos: 1, Pimientos verdes: 1, Ajos: 1 cabeza
+Crema de calabacín=Calabacines: 3, Patatas: 2, Puerros: 1, Quesitos: 4
+Crema de calabaza=Calabaza: 1 kg, Patatas: 2, Zanahorias: 2, Cebollas: 1
+Sopa de fideos=Fideos: 200 g, Caldo de pollo: 1 l, Huevos: 2
+Pizza=Masa de pizza: 2, Tomate frito: 1 bote, Mozzarella: 250 g, Jamón york: 150 g
+Hamburguesas=Hamburguesas: 4, Pan de hamburguesa: 4, Queso en lonchas: 4, Lechuga: 1, Tomates: 1, Patatas: 4
+Fajitas de pollo=Pechuga de pollo: 600 g, Tortillas de trigo: 8, Pimientos rojos: 1, Pimientos verdes: 1, Cebollas: 1, Queso rallado: 100 g
+Perritos calientes=Salchichas: 8, Pan de perrito: 8, Kétchup: 1 bote
+Sándwiches mixtos=Pan de molde: 1 paquete, Jamón york: 200 g, Queso en lonchas: 8
+Montaditos variados=Pan: 2 barras, Lomo: 300 g, Jamón serrano: 150 g, Queso: 200 g, Tomates: 2
+Croquetas con ensalada=Croquetas: 1 bolsa, Lechuga: 1, Tomates: 2
+Sobras o comer fuera=`.split('\n').map(l=>{const [plato,i]=l.split('=');return {plato,ingredientes:i?i.split(', '):[]}});
+const TURNOS=[['comida','Comida'],['cena','Cena']];
+const limpio=s=>String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// Suma los ingredientes repetidos («Huevos: 4» + «Huevos: 8» = «Huevos: 12»).
+function sumar(lineas){
+ const m=new Map();
+ for(const l of lineas){
+  const i=l.indexOf(':'),n=(i<0?l:l.slice(0,i)).trim(),q=i<0?'':l.slice(i+1).trim();
+  if(!n)continue;
+  const k=limpio(n).replace(/s$/,'');
+  if(!m.has(k))m.set(k,{n:n[0].toUpperCase()+n.slice(1),u:new Map(),txt:new Set()});
+  const e=m.get(k),x=q.match(/^(\d+(?:[.,]\d+)?)\s*(\p{L}*)$/u);
+  if(!x){if(q)e.txt.add(q);continue}
+  let v=parseFloat(x[1].replace(',','.')),u=x[2].toLowerCase();
+  if(u==='kg'){u='g';v*=1000}else if(u==='ml'){u='l';v/=1000}else if(u.length>2)u=u.replace(/s$/,'');
+  e.u.set(u,(e.u.get(u)||0)+v);
+ }
+ const num=v=>v.toLocaleString('es-ES',{maximumFractionDigits:2});
+ return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n,'es')).map(e=>({n:e.n,q:[...[...e.u].map(([u,v])=>u==='g'&&v>=1000?num(v/1000)+' kg':num(v)+(u?' '+u+(u.length>2&&v>1?'s':''):'')),...e.txt].join(' + ')}));
+}
+const listaHtml=(cs,cl)=>`<ul class="lista${cl||''}">${sumar(cs.flatMap(c=>c.ingredientes)).map(x=>`<li><b>${esc(x.n)}</b>${x.q?': '+esc(x.q):''}</li>`).join('')}</ul>`;
+// La compra de Papá sale cada día mientras quede algo elegido sin comprar.
+function compra(d){
+ const k=keyOf(d),n=dayNum(d)-dayNum(new Date());
+ const pend=n<0?[]:S.comidas.filter(c=>c.fecha>=k&&!c.comprada&&c.ingredientes.length);
+ if(pend.length)return {done:false,cs:pend};
+ const ya=S.comidas.filter(c=>c.comprada===k);
+ return ya.length?{done:true,cs:ya}:null;
+}
+function compraRow(d,showMag){
+ const x=compra(d);if(!x)return '';
+ const p=P('papa'),mia=YO==='papa'&&dayNum(d)===dayNum(new Date()),n=sumar(x.cs.flatMap(c=>c.ingredientes)).length;
+ return `<div class="task${x.done?' done':''}" style="--c:${p.c}">
+  ${mia?`<button class="chk" id="compra" aria-pressed="${x.done}" aria-label="Marcar Compra">${tick}</button>`:`<span class="chk ro" aria-label="${x.done?'Hecha':'Pendiente'}">${tick}</span>`}
+  <div><div class="tn">Compra</div><div class="tm">${n} ingrediente${n===1?'':'s'} para ${x.cs.length} comida${x.cs.length===1?'':'s'}</div></div>
+  ${showMag?`<span class="mag">${esc(p.n)}</span>`:''}</div>${showMag||x.done?'':listaHtml(x.cs)}`;
+}
+function bindCompra(d){
+ const b=$('#compra');if(!b)return;
+ b.onclick=()=>{const x=compra(d),k=keyOf(d);x.cs.forEach(c=>c.comprada=x.done?null:k);render();send({accion:'compra',fecha:k,hecho:!x.done,huecos:x.cs.map(c=>c.fecha+'|'+c.turno),quien:YO})};
+}
+
+let sem=null,pk=null,ver='';
+const hueco=(k,t)=>S.comidas.find(c=>c.fecha===k&&c.turno===t);
+function comidasView(tabs){
+ const now=new Date(),dom=now.getDay()===0,lunes=addDays(now,-((now.getDay()+6)%7));
+ if(sem===null)sem=dom?1:0;
+ const ini=addDays(lunes,sem*7),edit=dom&&sem===1,yo=P(YO);
+ const corto=d=>d.getDate()+' '+d.toLocaleDateString('es-ES',{month:'short'});
+ let h=`${tabs}<h1>Comidas</h1><p class="sub">${edit?'Elige los huecos libres. Lo que guardes ya no se puede cambiar.':dom?'Hoy se elige la semana que viene.':'Se elige el domingo '+corto(addDays(lunes,6))+'.'}</p>
+  <div class="sem datebar"><button id="sprev" aria-label="Semana anterior"${sem<=-3?' disabled':''}>‹</button><b>Del ${corto(ini)} al ${corto(addDays(ini,6))}</b><button id="snext" aria-label="Semana siguiente"${sem>=1?' disabled':''}>›</button></div><div class="cal">`;
+ for(let i=0;i<7;i++){
+  const d=addDays(ini,i),k=keyOf(d),nom=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'});
+  h+=`<section class="cd${k===keyOf(now)?' hoy':''}"><h3>${esc(nom[0].toUpperCase()+nom.slice(1))}</h3><div class="ch">`;
+  let ex='';
+  for(const [t,tn] of TURNOS){
+   const c=hueco(k,t),id=k+'|'+t,p=c&&(P(c.persona)||{n:'',c:'var(--line)'});
+   if(c){h+=`<button class="hu${ver===id?' sel':''}" style="--c:${p.c}" data-ver="${id}" aria-expanded="${ver===id}"><small>${tn} · ${esc(p.n)}</small><b>${esc(c.plato)}</b></button>`;
+    if(ver===id)ex=`<div class="panel" style="--c:${p.c}"><h3>${esc(c.plato)}</h3>${c.ingredientes.length?listaHtml([c],' uno'):'<p class="tm">Sin ingredientes que comprar.</p>'}</div>`}
+   else if(edit){h+=`<button class="hu libre" style="--c:${yo.c}" data-pk="${id}"><small>${tn}</small><b>+ Elegir</b></button>`;
+    if(pk&&pk.id===id)ex=pkHtml(tn,nom,yo)}
+   else h+=`<div class="hu"><small>${tn}</small><span class="tm">—</span></div>`;
+  }
+  h+=`</div>${ex}</section>`;
+ }
+ $('#root').innerHTML=h+'</div>';
+ $('#sprev').onclick=()=>{sem--;pk=null;ver='';render()};
+ $('#snext').onclick=()=>{sem++;pk=null;ver='';render()};
+ document.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{ver=ver===b.dataset.ver?'':b.dataset.ver;pk=null;render()});
+ document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pk=pk&&pk.id===b.dataset.pk?null:{id:b.dataset.pk,plato:'',ing:'',ok:false};ver='';render();const p=$('.panel');if(p)p.scrollIntoView({block:'nearest',behavior:'smooth'})});
+ bindPk();
+}
+function platos(){const vistos=new Set(CATALOGO.map(p=>limpio(p.plato)));return [...S.platos.filter(p=>!vistos.has(limpio(p.plato))),...CATALOGO]}
+function pkHtml(tn,nom,yo){
+ let h=`<div class="panel" style="--c:${yo.c}"><h3>${tn} del ${esc(nom)}</h3>`;
+ if(!pk.ok)h+=`<label for="pkq">¿Qué quieres comer?</label><input id="pkq" maxlength="60" autocomplete="off" placeholder="Busca o escribe un plato" value="${esc(pk.plato)}"><div class="pick pl2" id="pkl"></div>`;
+ else h+=`<p style="margin:6px 0"><b>${esc(pk.plato)}</b></p><label for="pki">Ingredientes para comprar (uno por línea)</label><textarea id="pki" rows="${Math.max(4,Math.min(9,pk.ing.split('\n').length+1))}" placeholder="Pollo: 600 g&#10;Tomates: 3">${esc(pk.ing)}</textarea>
+  <div class="foot"><button class="btn ok" id="pkok">Guardar</button><button class="link" id="pkback">Elegir otro plato</button></div>`;
+ return h+`<button class="link" id="pkx">Cerrar</button></div>`;
+}
+function bindPk(){
+ if(!pk||!$('#pkx'))return;
+ $('#pkx').onclick=()=>{pk=null;render()};
+ const q=$('#pkq'),ing=$('#pki');
+ if(q){
+  const pinta=()=>{
+   pk.plato=q.value;const f=limpio(q.value),todos=platos(),op=todos.filter(p=>limpio(p.plato).includes(f));
+   const nuevo=f&&!todos.some(p=>limpio(p.plato)===f);
+   $('#pkl').innerHTML=(nuevo?`<button data-nuevo>Añadir «${esc(q.value.trim())}»</button>`:'')+op.map(p=>`<button data-pl="${esc(p.plato)}">${esc(p.plato)}</button>`).join('');
+   document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const p=todos.find(x=>x.plato===b.dataset.pl);pk.plato=p.plato;pk.ing=p.ingredientes.join('\n');pk.ok=true;pk.nuevo=false;render()});
+   const n=$('[data-nuevo]');if(n)n.onclick=()=>{pk.plato=q.value.trim();pk.ing='';pk.ok=true;pk.nuevo=true;render();$('#pki').focus()};
+  };
+  q.oninput=pinta;pinta();
+ }
+ if(ing){
+  ing.oninput=()=>{pk.ing=ing.value};
+  $('#pkback').onclick=()=>{pk.ok=false;pk.plato='';render()};
+  $('#pkok').onclick=()=>{
+   const lineas=pk.ing.split('\n').map(x=>x.trim()).filter(Boolean);
+   if(pk.nuevo&&!lineas.length){toast('Escribe los ingredientes para que Papá sepa qué comprar');return}
+   const [fecha,turno]=pk.id.split('|'),plato=pk.plato;
+   $('#pkok').disabled=true;pk=null;send({accion:'comida',fecha,turno,plato,ingredientes:lineas,quien:YO});
+  };
+ }
+}
+
 function pagasView(){
- const tabs=`<nav class="tabs"><a href="#">Todos</a><a href="#pagas" class="on">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
+ const tabs=`<nav class="tabs"><a href="#">Todos</a><a href="#comidas">Comidas</a><a href="#pagas" class="on">Pagas</a>${PEOPLE.map(p=>`<a href="#${p.id}" style="--c:${p.c}"><i class="dot"></i>${esc(p.n)}${p.id===YO?' (tú)':''}</a>`).join('')}</nav>`;
  const padre=YO==='mama'||YO==='papa';
  const sem={};for(const r of S.pagas)(sem[r.semana]=sem[r.semana]||[]).push(r);
  const keys=Object.keys(sem).sort().reverse();
- const pend=S.pagas.filter(r=>!r.enCurso&&!r.pagada&&r.euros>0).reduce((a,r)=>a+r.euros,0);
+ const pagable=r=>!r.enCurso||r.fin===keyOf(new Date()); // la semana en curso se paga el viernes en que acaba
+ const pend=S.pagas.filter(r=>pagable(r)&&!r.pagada&&r.euros>0).reduce((a,r)=>a+r.euros,0);
  let h=`${tabs}<h1>Pagas</h1><p class="sub">Del 75 % para arriba, paga entera; por debajo, la parte proporcional.${pend?` Pendiente de pagar: <b style="white-space:nowrap">${eur(pend)}</b>.`:''}</p>`;
  if(!keys.length)h+='<div class="empty">Aún no hay semanas.</div>';
  for(const k of keys){
-  const l=kDate(k),dom=addDays(l,6);
+  const l=kDate(k),dom=sem[k][0].fin?kDate(sem[k][0].fin):addDays(l,6);
   const enc=sem[k][0].enCurso;
   h+=`<h2>Semana del ${l.getDate()} ${l.toLocaleDateString('es-ES',{month:'short'})} al ${dom.getDate()} ${dom.toLocaleDateString('es-ES',{month:'short'})}${enc?' · en curso':''}</h2><div class="board">`;
   for(const r of sem[k]){const p=P(r.persona);if(!p)continue;const pct=r.total?Math.round(r.hechas/r.total*100):0;
    h+=`<div class="task" style="--c:${p.c}"><span class="big sm">${esc(p.n[0])}</span><div><div class="tn">${esc(p.n)} · ${eur(r.euros)} de ${eur(EUROS[r.persona])}</div><div class="tm">${r.hechas} de ${r.total} tareas (${pct} %)${enc?' · aún puede cambiar':''}</div></div>
-   ${enc?'':r.pagada?`<span class="mag" style="--c:${p.c}">Pagada</span>${padre?`<button class="link" data-pg="${k}|${r.persona}|0">Deshacer</button>`:''}`:(padre&&r.euros>0?`<button class="swb" data-pg="${k}|${r.persona}|1">Marcar pagada</button>`:`<span class="tm">${r.euros>0?'Sin pagar':'—'}</span>`)}</div>`}
+   ${!pagable(r)?'':r.pagada?`<span class="mag" style="--c:${p.c}">Pagada</span>${padre?`<button class="link" data-pg="${k}|${r.persona}|0">Deshacer</button>`:''}`:(padre&&r.euros>0?`<button class="swb" data-pg="${k}|${r.persona}|1">Marcar pagada</button>`:`<span class="tm">${r.euros>0?'Sin pagar':'—'}</span>`)}</div>`}
   h+='</div>';
  }
  if(!padre)h+='<p class="tm">Mamá y papá marcan aquí cada paga cuando la dan.</p>';
  $('#root').innerHTML=h;
- document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{const [semana,persona,v]=b.dataset.pg.split('|');const r=S.pagas.find(x=>x.semana===semana&&x.persona===persona);if(r)r.pagada=v==='1'?new Date().toISOString():null;pagasView();send({accion:'pagar',semana,persona,pagada:v==='1'})});
+ document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{const [semana,persona,v]=b.dataset.pg.split('|');const r=S.pagas.find(x=>x.semana===semana&&x.persona===persona);if(r)r.pagada=v==='1'?new Date().toISOString():null;pagasView();send({accion:'pagar',semana,persona,pagada:v==='1',quien:YO})});
 }
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
@@ -378,7 +551,9 @@ async function subirPlan(){
 }
 async function load(){
  if(busy)return;
- try{const r=await fetch(SERVER+'/tareas?c='+CASA,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(busy)return;S=j;norm();keep();render();subirPlan()}
+ try{const r=await fetch(SERVER+'/tareas?c='+CASA,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(busy)return;S=j;norm();keep();
+  if(pk){const c=hueco(...pk.id.split('|'));if(c){pk=null;toast(P(c.persona).n+' acaba de elegir ese hueco: '+c.plato)}}
+  if(!pk)render();subirPlan()}
  catch(e){toast('Sin conexión: mostrando lo último guardado')}
 }
 async function send(body){
@@ -389,7 +564,7 @@ async function send(body){
 }
 
 if(!location.hash&&YO)history.replaceState(null,'','#'+YO);
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>{pk=null;ver='';sem=null;render()});
 render();load();
 setInterval(()=>{if(!document.hidden)load()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){offset=0;load()}});
