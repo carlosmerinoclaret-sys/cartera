@@ -141,9 +141,7 @@ function validar(c, antes) {
     cortes = cortes.filter(x => x.desde <= fin);
     if (cortes[cortes.length - 1].dia !== paga.dia) cortes = [...cortes, { desde: suma(fin, 1), dia: paga.dia }].slice(-12);
   }
-  // Quien se quita sigue guardado aparte para poder poner su nombre en semanas anteriores.
-  const fuera = [...(antes?.fuera || []), ...(antes?.personas || [])].filter(p => !ids.has(p.id)).slice(-20);
-  return { nombre: txt(c.nombre, 30) || 'Mi casa', personas, fuera, tareas, paga, casa, cortes, confirmar: !!c.confirmar };
+  return { nombre: txt(c.nombre, 30) || 'Mi casa', personas, tareas, paga, casa, cortes, confirmar: !!c.confirmar };
 }
 // La edad se guarda con la fecha en que se apuntó, y va subiendo sola cada año.
 function edadDe(p, hoy) {
@@ -286,7 +284,7 @@ async function resumenPagas(db, casa, d, creada, filas, hoy) {
   ])).map(r => r.results);
   const reglas = new Map(rg.map(r => [r.semana, parse(r.datos)]));
   const pagado = new Map(pg.map(r => [r.semana + '|' + r.persona, r]));
-  const nombres = new Map([...d.fuera, ...d.personas].map(p => [p.id, p]));
+  const nombres = new Map(d.personas.map(p => [p.id, p]));
   const de = s => {
     const regla = { ...(reglas.get(s.ini) || reglaDe(d)), cortes: d.cortes };
     const ids = Object.keys(regla.personas).filter(i => nombres.has(i));
@@ -512,13 +510,24 @@ async function configurar(db, casa, b, yo) {
   for (const s of semanasAnteriores(d, creada, hoy))
     ops.push(db.prepare('INSERT OR IGNORE INTO reglas (casa, semana, datos) VALUES (?, ?, ?)').bind(id, s.ini, JSON.stringify(reglaDe(d))));
   const cs = new Set(n.personas.map(p => p.id)), antes = new Set(d.personas.map(p => p.id));
-  for (const p of d.personas) if (!cs.has(p.id)) for (const t of ['codigos', 'subs']) ops.push(db.prepare(`DELETE FROM ${t} WHERE casa = ? AND persona = ?`).bind(id, p.id));
   for (const p of n.personas) if (!antes.has(p.id)) ops.push(db.prepare('INSERT INTO codigos (codigo, casa, persona) VALUES (?, ?, ?)').bind(azar(12), id, p.id));
   // Se vuelve a repartir lo que queda sin hacer desde hoy, salvo lo que se cambió a mano y sigue valiendo.
   const T = new Set(n.tareas.filter(t => t.on && !t.cu).map(t => t.id));
   for (const r of await leerPlan(db, id, hoy))
     if (!r.estado && !(r.manual && T.has(r.tarea) && cs.has(r.persona)))
       ops.push(db.prepare("DELETE FROM plan WHERE casa = ? AND fecha = ? AND tarea = ? AND estado = ''").bind(id, r.fecha, r.tarea));
+  // De quien se quita no queda nada: ni su nombre, ni su edad, ni sus pagas. Lo que ya hizo se queda sin nombre, para que hoy no se vuelva a repartir.
+  // «fuera» es de casas antiguas, que guardaban aparte a quien se quitaba.
+  for (const { id: p } of [...(d.fuera || []), ...d.personas].filter(p => !cs.has(p.id))) {
+    for (const t of ['codigos', 'subs', 'pagas']) ops.push(db.prepare(`DELETE FROM ${t} WHERE casa = ? AND persona = ?`).bind(id, p));
+    ops.push(
+      db.prepare("DELETE FROM plan WHERE casa = ? AND persona = ? AND (estado != 'hecha' OR tarea LIKE '%@%')").bind(id, p),
+      db.prepare('UPDATE plan SET persona = NULL WHERE casa = ? AND persona = ?').bind(id, p),
+      db.prepare("DELETE FROM extras WHERE casa = ? AND persona = ? AND estado = 'hecha'").bind(id, p),
+      db.prepare("UPDATE extras SET persona = NULL, fecha = NULL, estado = '' WHERE casa = ? AND persona = ?").bind(id, p),
+      db.prepare('UPDATE reglas SET datos = json_remove(datos, ?) WHERE casa = ?').bind('$.personas.' + p, id),
+    );
+  }
   const r = await db.prepare('UPDATE casas SET datos = ?, v = v + 1 WHERE id = ? AND v = ?').bind(JSON.stringify(n), id, v).run();
   if (!r.meta?.changes) throw fallo(409, 'Alguien ha cambiado la configuración mientras tanto. Vuelve a abrirla.');
   await db.batch(ops);

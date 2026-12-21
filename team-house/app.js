@@ -387,7 +387,8 @@ const A = {
     i < 0 ? C.personas.push(p) : C.personas[i] = p;
     cerrar(); tocado(); pintar();
   },
-  'quitar-persona': () => { const [p] = C.personas.splice(H.i, 1); for (const t of C.tareas) if (t.quien) { t.quien = t.quien.filter(x => x !== p.id); if (!t.quien.length) t.quien = null; } cerrar(); tocado(); pintar(); },
+  'quitar-persona': () => { if (paso >= 0) return A['quitar-ya'](); const p = C.personas[H.i], i = H.i; hoja(`${titulo(`Quitar a ${esc(p.n) || 'esta persona'}`)}<p>Al guardar los cambios se borran su nombre, su edad, su código, sus pagas y sus tareas pendientes. No se puede deshacer.</p><p class="soft">Si le debes alguna paga, apúntala antes.</p><div class="row"><button class="btn" data-a="cerrar">Cancelar</button><button class="btn danger grow" data-a="quitar-ya">Quitar</button></div>`); H = { i }; },
+  'quitar-ya': () => { const [p] = C.personas.splice(H.i, 1); for (const t of C.tareas) if (t.quien) { t.quien = t.quien.filter(x => x !== p.id); if (!t.quien.length) t.quien = null; } cerrar(); tocado(); pintar(); },
   'ed-tarea': d => { H = { i: +d.i, t: +d.i < 0 ? tareaVacia() : copia(C.tareas[d.i]) }; hTarea(); },
   // Desde la pantalla principal se guarda al momento, sin pasar por los ajustes.
   'tarea-nueva': () => { C = config(); H = { i: -1, t: tareaVacia(), ya: true }; hTarea(); $('#t-n').focus(); },
