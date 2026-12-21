@@ -140,7 +140,8 @@ function vHoy() {
    <div class="row" style="gap:6px"><button class="btn sm" data-a="dia" data-n="-1" aria-label="Día anterior" ${f <= min ? 'disabled' : ''}>‹</button>${f !== S.hoy ? '<button class="btn sm" data-a="dia" data-n="0">Hoy</button>' : ''}<button class="btn sm" data-a="dia" data-n="1" aria-label="Día siguiente" ${f >= max ? 'disabled' : ''}>›</button></div></div>`;
   const esp = y.org ? S.plan.filter(r => r.s === 'espera') : [], exs = y.org ? S.extras.filter(e => e.estado === 'espera') : [];
   if (esp.length + exs.length) h += `<h2>Por confirmar</h2><div class="list">${esp.map(r => confirma(T(r.t).e, T(r.t).n, P(r.p), r.f, `data-f="${r.f}" data-t="${esc(r.t)}"`)).join('')}${exs.map(e => confirma('💪', e.nombre, P(e.persona), e.fecha, `data-x="${esc(e.id)}"`)).join('')}</div>`;
-  if (!y.org && !leerLS('-instalada') && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) h += instalar();
+  if (!leerLS('-instalada') && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) h += instalar();
+  else if (pushOk() && Notification.permission !== 'denied' && leerLS('-avisos') !== codigo && !leerLS('-sin-avisos')) h += pedirAvisos();
   // Los más pequeños ven sus tareas en grande.
   if (y.edad < 9) {
     const hechas = mias.filter(r => r.s).length;
@@ -156,7 +157,8 @@ function vHoy() {
   return h;
 }
 const confirma = (e, n, p, f, d) => `<div class="item"><span class="em" aria-hidden="true">${esc(e)}</span><div class="grow"><div class="tn">${esc(n)}</div><div class="soft">${esc(p?.n || '')} · ${esc(diaTxt(f).toLowerCase())}</div></div><button class="btn sm" data-a="confirmar" data-ok="" ${d} aria-label="No está hecha: ${esc(n)}">No</button><button class="btn sm main" data-a="confirmar" data-ok="1" ${d} aria-label="Confirmar ${esc(n)}">Sí</button></div>`;
-const instalar = () => `<div class="card stack" style="margin-top:16px"><h3>Ponla en la pantalla de inicio</h3><p class="soft">${/iPhone|iPad/.test(navigator.userAgent) ? 'En Safari: Compartir → Añadir a pantalla de inicio.' : 'En el menú del navegador: Añadir a pantalla de inicio.'} Si al abrirla te pide un código, es este:</p><div class="row sp wrap"><span class="code">${verCodigo(codigo)}</span><span class="row"><button class="btn sm" data-a="copiar" data-c="${verCodigo(codigo)}">Copiar</button><button class="btn sm" data-a="instalada">Listo</button></span></div></div>`;
+const pedirAvisos = () => `<div class="card stack" style="margin-top:16px"><h3>Activa los avisos en este móvil</h3><p class="soft">${yo().org ? 'Te avisa cuando haya algo que confirmar, si te falta una tarea a las 20:00 y cuando toque dar la paga.' : 'Te avisa si te falta una tarea a las 20:00, si te cambian una y cuando te confirmen las tuyas.'}</p><div class="row"><button class="btn sm main" data-a="avisos" data-ok="1">Activar avisos</button><button class="btn sm" data-a="sin-avisos">Ahora no</button></div></div>`;
+const instalar = () => `<div class="card stack" style="margin-top:16px"><h3>Ponla en la pantalla de inicio</h3><p class="soft">${/iPhone|iPad/.test(navigator.userAgent) ? 'En Safari: Compartir → Añadir a pantalla de inicio. En iPhone hace falta para recibir avisos.' : 'En el menú del navegador: Añadir a pantalla de inicio.'} Si al abrirla te pide un código, es este:</p><div class="row sp wrap"><span class="code">${verCodigo(codigo)}</span><span class="row"><button class="btn sm" data-a="copiar" data-c="${verCodigo(codigo)}">Copiar</button><button class="btn sm" data-a="instalada">Listo</button></span></div></div>`;
 
 // ── Paga y tareas extra ──
 function tarjetaPaga(r, sem, pasada) {
@@ -343,9 +345,10 @@ const A = {
   codigo: async d => { cerrar(); if (await hacer({ accion: 'codigo', persona: d.p }, 'Código cambiado. Mándale el nuevo enlace.')) hInvitar(d.p); },
   instalada: () => { ponerLS('-instalada', 1); pintar(); },
   avisos: d => avisos(!!d.ok),
+  'sin-avisos': () => { ponerLS('-sin-avisos', 1); pintar(); toast('Puedes activarlos cuando quieras desde ' + (yo().org ? 'Casa' : 'Yo')); },
   salir: () => hoja(`${titulo('¿Salir en este móvil?')}<p>Para volver a entrar necesitarás tu código: <span class="code">${verCodigo(codigo)}</span></p><div class="row"><button class="btn grow" data-a="cerrar">Cancelar</button><button class="btn main grow" data-a="salir-ok">Salir</button></div>`),
   'salir-ok': async () => { cerrar(); if (leerLS('-avisos')) await avisos(false); salir(); },
-  'entrar-otro': d => { cerrar(); entrar(d.c); },
+  'entrar-otro': async d => { cerrar(); if (leerLS('-avisos')) await avisos(false); entrar(d.c); },
   'borrar-casa': () => hoja(`${titulo('Borrar la casa')}<p>Se borran las personas, las tareas y las pagas de todos. No se puede deshacer.</p><label class="f">Escribe «${esc(S.nombre)}» para confirmarlo<input type="text" id="b-n" autocomplete="off"></label><div class="row"><button class="btn grow" data-a="cerrar">Cancelar</button><button class="btn danger grow" data-a="borrar-ok">Borrar todo</button></div>`),
   'borrar-ok': async () => { try { await pedir({ accion: 'borrar-casa', nombre: $('#b-n').value }); cerrar(); salir(); toast('Casa borrada'); } catch (e) { toast(e.message); } },
   // Configuración

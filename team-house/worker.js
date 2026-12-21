@@ -295,7 +295,8 @@ async function resumenPagas(db, casa, d, creada, filas, hoy) {
       return { persona: pid, n: nombres.get(pid).n, tipo: regla.personas[pid].paga, modo: regla.paga.modo, umbral: regla.paga.umbral, ...x, ...(y ? { euros: y.euros, pagada: y.pagada.slice(0, 10) } : {}) };
     });
   };
-  return { extras: ex, actual: { ...act, filas: de(act) }, anteriores: ant.map(s => ({ ...s, filas: de(s).filter(r => r.euros > 0 || r.pagada || r.espera) })) };
+  // Una semana en la que nadie abrió la app no tiene reparto, y no genera paga.
+  return { extras: ex, actual: { ...act, filas: de(act) }, anteriores: ant.filter(s => filas.some(r => r.fecha >= s.ini && r.fecha <= s.fin)).map(s => ({ ...s, filas: de(s).filter(r => r.euros > 0 || r.pagada || r.espera) })) };
 }
 
 // ───────────── API ─────────────
