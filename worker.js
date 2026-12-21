@@ -553,7 +553,8 @@ const TAREAS_IDS = ['perros-m', 'perros-t', 'lavadora', 'destender', 'basura', '
 const TAREAS_PERSONAS = ['claudia', 'carlos', 'cris', 'mama', 'papa'];
 const TAREAS_NOMBRES = { claudia: 'Claudia', carlos: 'Carlos', cris: 'Cris', mama: 'Mamá', papa: 'Papá' };
 const TAREAS_TEXTO = { 'perros-m': 'sacar a los perros por la mañana', 'perros-t': 'sacar a los perros por la tarde', lavadora: 'poner la lavadora y tender',
-  destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar' };
+  destender: 'destender', basura: 'bajar la basura', banos: 'limpiar los baños', barrer: 'barrer y fregar', compra: 'hacer la compra' };
+const esDomingo = f => new Date(f + 'T12:00:00Z').getUTCDay() === 0;
 async function vapidClaves(db) {
   const f = await db.prepare("SELECT v FROM config WHERE k = 'vapid'").first();
   if (f) return JSON.parse(f.v);
@@ -583,6 +584,13 @@ async function tareas(request, env, url, json, ctx) {
     const pl = (await db.prepare('SELECT fecha, tarea, persona FROM tareas_plan WHERE casa = ? AND fecha >= ? AND fecha <= ?').bind(casa, desde, hoyMadrid()).all()).results;
     for (const r of pl) (out.plan[r.fecha] ||= {})[r.tarea] = r.persona;
     out.pagas = await tareasPagas(db, casa);
+    // Comidas elegidas (con quién y si ya se han comprado) y platos propios de la casa, para no reescribir sus ingredientes.
+    const cs = (await db.prepare('SELECT fecha, turno, plato, ingredientes, persona, comprada FROM tareas_comidas WHERE casa = ? AND fecha >= ? ORDER BY fecha, turno').bind(casa, desde).all()).results;
+    out.comidas = cs.map(r => ({ ...r, ingredientes: JSON.parse(r.ingredientes) }));
+    const ps = (await db.prepare('SELECT plato, ingredientes FROM tareas_comidas WHERE casa = ? ORDER BY creado DESC LIMIT 300').bind(casa).all()).results;
+    const vistos = new Map();
+    for (const r of ps) if (!vistos.has(r.plato.toLowerCase())) vistos.set(r.plato.toLowerCase(), { plato: r.plato, ingredientes: JSON.parse(r.ingredientes) });
+    out.platos = [...vistos.values()];
     return out;
   };
   const avisar = (casa, menos, cuerpo, soloEndpoint = null) => {
@@ -666,6 +674,36 @@ async function tareas(request, env, url, json, ctx) {
     }
     return json(await leer(b.c));
   }
+  // Comidas: solo se eligen en domingo, para la semana siguiente. El primero que elige un hueco se lo queda.
+  if (b.accion === 'comida') {
+    const f = fecha(b.fecha), hoy = hoyMadrid(), quien = persona(b.quien);
+    if (!['comida', 'cena'].includes(b.turno)) throw ferr(400, 'Petición no válida');
+    if (!esDomingo(hoy)) throw ferr(403, 'Las comidas solo se eligen los domingos');
+    if (f <= hoy || f > sumaDias(hoy, 7)) throw ferr(403, 'Solo se eligen las comidas de la semana que viene');
+    const plato = typeof b.plato === 'string' ? b.plato.trim().slice(0, 60) : '';
+    if (!plato || !Array.isArray(b.ingredientes)) throw ferr(400, 'Falta el plato');
+    const ing = b.ingredientes.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 80)).filter(Boolean).slice(0, 40);
+    const r = await db.prepare('INSERT OR IGNORE INTO tareas_comidas (casa, fecha, turno, plato, ingredientes, persona, creado) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(b.c, f, b.turno, plato, JSON.stringify(ing), quien, new Date().toISOString()).run();
+    if (!r.meta?.changes) {
+      const ya = await db.prepare('SELECT plato, persona FROM tareas_comidas WHERE casa = ? AND fecha = ? AND turno = ?').bind(b.c, f, b.turno).first();
+      throw ferr(409, `Ese hueco ya está elegido: ${ya.plato} (${TAREAS_NOMBRES[ya.persona]})`);
+    }
+    return json(await leer(b.c));
+  }
+  // Compra de Papá: se marcan los huecos que salían en su lista; lo que se elija después vuelve a salir como pendiente.
+  if (b.accion === 'compra') {
+    const hoy = hoyMadrid();
+    if (b.quien !== 'papa') throw ferr(403, 'La compra la marca Papá');
+    if (b.fecha !== hoy) throw ferr(403, 'La compra solo se marca en el día de hoy');
+    const huecos = (Array.isArray(b.huecos) ? b.huecos : []).slice(0, 40).map(h => String(h).split('|')).filter(([f, t]) => esFecha(f) && ['comida', 'cena'].includes(t));
+    if (!huecos.length) throw ferr(400, 'Petición no válida');
+    const rs = await db.batch(huecos.map(([f, t]) => b.hecho
+      ? db.prepare('UPDATE tareas_comidas SET comprada = ? WHERE casa = ? AND fecha = ? AND turno = ? AND comprada IS NULL').bind(hoy, b.c, f, t)
+      : db.prepare('UPDATE tareas_comidas SET comprada = NULL WHERE casa = ? AND fecha = ? AND turno = ? AND comprada = ?').bind(b.c, f, t, hoy)));
+    if (b.hecho && rs.some(r => r.meta?.changes)) avisar(b.c, 'papa', `${TAREAS_NOMBRES.papa} ha terminado: ${TAREAS_TEXTO.compra} ✅`);
+    return json(await leer(b.c));
+  }
   if (!esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
   if (b.accion === 'marcar') {
     if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
@@ -704,6 +742,7 @@ async function tareasEsquema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT, creado TEXT, PRIMARY KEY (casa, id))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tareas_pagas (casa TEXT, semana TEXT, persona TEXT, pagada TEXT, PRIMARY KEY (casa, semana, persona))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tareas_comidas (casa TEXT, fecha TEXT, turno TEXT, plato TEXT, ingredientes TEXT, persona TEXT, creado TEXT, comprada TEXT, PRIMARY KEY (casa, fecha, turno))'),
   ]);
   tareasEsquemaListo = true;
 }
@@ -783,6 +822,8 @@ async function tareasCron(env) {
   for (const casa of casas) {
     const { st, hoyPend } = await tareasSemana(db, casa, hoy);
     if (recordatorio) {
+      const compra = await db.prepare("SELECT 1 FROM tareas_comidas WHERE casa = ? AND fecha >= ? AND comprada IS NULL AND ingredientes != '[]' LIMIT 1").bind(casa, hoy).first();
+      if (compra) (hoyPend.papa ||= []).push('compra');
       for (const [p, ts] of Object.entries(hoyPend)) {
         let txt = `Te falta hacer hoy: ${listaTexto(ts.map(t => TAREAS_TEXTO[t]))}.`;
         if (TAREAS_PAGA.includes(p) && st[p]) {
