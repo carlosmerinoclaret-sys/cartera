@@ -94,7 +94,41 @@ const ponerLS = (k, v) => { try { v == null ? localStorage.removeItem(LS + k) : 
 let tToast;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tToast); tToast = setTimeout(() => e.hidden = true, 4000); }
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const camiseta = (p, cl = '') => `<span class="cam ${cl}" style="--c:${esc(p.c)}" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M16 5 3 12l4 11 6-2v22h22V21l6 2 4-11-13-7c-1 4-4 6-8 6s-7-2-8-6z"/></svg><span>${esc([...(p.n || '?')][0].toUpperCase())}</span></span>`;
+// Animales dibujados a mano: [color, orejas, detalles de la cara]
+const OJOS = '<circle cx="25" cy="22" r="2.2" fill="#1b2a4a"/><circle cx="39" cy="22" r="2.2" fill="#1b2a4a"/>';
+const BOCA = '<path d="M28.500 29q3.500 3 7 0" fill="none" stroke="#1b2a4a" stroke-width="1.800" stroke-linecap="round"/>';
+const oreja = (x, y, c, d) => `<circle cx="${x}" cy="${y}" r="6.500" fill="${c}"/><circle cx="${x}" cy="${y}" r="3.500" fill="${d}"/>`;
+const pico = (c, d) => `<path d="M17 18 15 3l13 8zM47 18 49 3 36 11z" fill="${c}"/><path d="M19 14 18 7l6 4zM45 14 46 7 40 11z" fill="${d}"/>`;
+const nariz = '<ellipse cx="32" cy="26" rx="2.600" ry="1.900" fill="#1b2a4a"/>';
+const ANIMALES = [
+  ['zorro', '#ef8a3c', pico('#ef8a3c', '#fff'), `<path d="M17 24q7 1 15 11 8-10 15-11-2 13-15 13T17 24z" fill="#fff"/>${OJOS}<ellipse cx="32" cy="29" rx="2.600" ry="1.900" fill="#1b2a4a"/>`],
+  ['oso', '#a9713f', oreja(19, 10, '#a9713f', '#e2b684') + oreja(45, 10, '#a9713f', '#e2b684'), `<ellipse cx="32" cy="28" rx="7.500" ry="6" fill="#e2b684"/>${OJOS}${nariz}${BOCA}`],
+  ['conejo', '#e9e4f2', '<ellipse cx="25" cy="7" rx="4.500" ry="10" fill="#e9e4f2"/><ellipse cx="39" cy="7" rx="4.500" ry="10" fill="#e9e4f2"/><ellipse cx="25" cy="8" rx="2" ry="7" fill="#f5a9b8"/><ellipse cx="39" cy="8" rx="2" ry="7" fill="#f5a9b8"/>', `${OJOS}<ellipse cx="32" cy="26" rx="2.300" ry="1.600" fill="#e56b86"/>${BOCA}`],
+  ['rana', '#62b85a', '<circle cx="22" cy="10" r="6.500" fill="#62b85a"/><circle cx="42" cy="10" r="6.500" fill="#62b85a"/><circle cx="22" cy="9.500" r="4" fill="#fff"/><circle cx="42" cy="9.500" r="4" fill="#fff"/><circle cx="22.500" cy="10" r="2" fill="#1b2a4a"/><circle cx="41.500" cy="10" r="2" fill="#1b2a4a"/>', '<path d="M23 25q9 8 18 0" fill="none" stroke="#1b2a4a" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="27" r="2.500" fill="#f3a29a"/><circle cx="43" cy="27" r="2.500" fill="#f3a29a"/>'],
+  ['gato', '#8b93a7', pico('#8b93a7', '#f5a9b8'), `${OJOS}${nariz}${BOCA}<path d="M12 25h6M12 29l6-1M52 25h-6M52 29l-6-1" stroke="#1b2a4a" stroke-width="1.300" stroke-linecap="round"/>`],
+  ['panda', '#fff', oreja(18, 10, '#2b3247', '#2b3247') + oreja(46, 10, '#2b3247', '#2b3247'), `<ellipse cx="25" cy="22" rx="4.500" ry="5.500" fill="#2b3247"/><ellipse cx="39" cy="22" rx="4.500" ry="5.500" fill="#2b3247"/><circle cx="25.500" cy="21.500" r="1.700" fill="#fff"/><circle cx="38.500" cy="21.500" r="1.700" fill="#fff"/>${nariz}${BOCA}`],
+  ['pollito', '#ffd23f', '<path d="M32 8q-5-7 0-7 5 0 0 7z" fill="#ffd23f"/>', `${OJOS}<path d="M28 26h8l-4 5z" fill="#ef7a2f"/>`],
+  ['cerdito', '#f7a8b8', pico('#f7a8b8', '#e77f95'), `${OJOS}<ellipse cx="32" cy="28" rx="6" ry="4.200" fill="#e77f95"/><circle cx="30" cy="28" r="1.200" fill="#1b2a4a"/><circle cx="34" cy="28" r="1.200" fill="#1b2a4a"/>`],
+];
+const animal = p => ANIMALES[Math.max(0, COLORES.indexOf(p.c)) % ANIMALES.length];
+const camiseta = (p, cl = '') => { const [, c, orejas, cara] = animal(p); return `<span class="cam ${cl}" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 38 7 46l5 11 6-2v9h28v-9l6 2 5-11-13-8q-12-5-24 0z" fill="${esc(p.c)}"/>${orejas}<ellipse cx="32" cy="23" rx="17" ry="15.500" fill="${c}"/>${cara}</svg></span>`; };
+// La casa del equipo: una ventana por tarea, que se enciende al hacerla. Salen el perro y el gato si los hay.
+function escena(cab, total, hechas) {
+  const n = Math.min(total, 12), luz = total ? Math.floor(hechas / total * n) : 0, fin = total > 0 && hechas >= total;
+  const cols = Math.max(2, Math.ceil(n / 2)), w = Math.max(108, cols * 27 + 18), x0 = 196 - w / 2, noche = matchMedia('(prefers-color-scheme: dark)').matches;
+  const vent = Array.from({ length: n }, (_, i) => { const f = Math.floor(i / cols), en = f ? n - cols : Math.min(n, cols), x = 196 - en * 13.5 + (i % cols) * 27 + 4, y = 70 + f * 26, on = i < luz; return `<rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="${on ? '#ffd23f' : noche ? '#3b4a70' : '#9fb9cc'}" stroke="#fff" stroke-width="2"/>${on ? `<path d="M${x + 9.5} ${y + 4}l1.700 3.500 3.800.500-2.800 2.700.700 3.800-3.400-1.800-3.400 1.800.700-3.800L${x + 4} ${y + 8}l3.800-.500z" fill="#fff"/>` : ''}`; }).join('');
+  const nube = (x, y, e) => `<g transform="translate(${x} ${y}) scale(${e})" fill="#fff" opacity="${noche ? .18 : .95}"><circle cx="14" cy="14" r="10"/><circle cx="28" cy="10" r="13"/><circle cx="43" cy="15" r="9"/><rect x="8" y="13" width="42" height="11" rx="5.500"/></g>`;
+  const perro = '<g transform="translate(318 118)"><path d="M2 12q-6-4-4-10" fill="none" stroke="#a9713f" stroke-width="3.500" stroke-linecap="round"/><rect x="2" y="9" width="24" height="12" rx="6" fill="#a9713f"/><path d="M5 18v9M10 18v9M19 18v9M24 18v9" stroke="#a9713f" stroke-width="3.500" stroke-linecap="round"/><circle cx="27" cy="7" r="7.500" fill="#a9713f"/><path d="M22 1q-5 2-3 9 4 0 5-5z" fill="#7b4d26"/><circle cx="29" cy="6" r="1.300" fill="#1b2a4a"/><circle cx="34" cy="9" r="1.800" fill="#1b2a4a"/></g>';
+  const gato = '<g transform="translate(52 121)"><path d="M23 14q9-1 7-11" fill="none" stroke="#6d7690" stroke-width="3" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="9" ry="8" fill="#6d7690"/><circle cx="8" cy="8" r="6.500" fill="#6d7690"/><path d="M2 5V-2l5 3zM14 5V-2L9 1z" fill="#6d7690"/><circle cx="6" cy="8" r="1.100" fill="#1b2a4a"/><circle cx="10" cy="8" r="1.100" fill="#1b2a4a"/></g>';
+  const confeti = fin ? [[40, 46], [78, 20], [108, 62], [140, 18], [252, 16], [286, 60], [322, 26], [352, 66]].map(([x, y], i) => `<path transform="translate(${x} ${y}) scale(${i % 2 ? .8 : 1.1})" d="M0-8 2.300-2.500 8-2 3.700 1.900 5 7.500 0 4.500-5 7.500-3.700 1.900-8-2-2.300-2.500z" fill="${['#ffd23f', '#f2644e', '#7a3fd0', '#2467d1'][i % 4]}"/>`).join('') : '';
+  return `<div class="escena"><div class="cab">${cab}</div><svg class="casa" viewBox="0 0 392 156" role="img" aria-label="${total ? `${hechas} de ${total} tareas hechas` : 'Vuestra casa'}">
+   ${noche ? '<circle cx="346" cy="30" r="16" fill="#f4eecb"/><circle cx="339" cy="25" r="14" fill="var(--cielo)"/>' : '<circle cx="346" cy="32" r="19" fill="#ffd23f"/>'}${nube(18, 26, 1)}${nube(262, 8, .7)}
+   <path d="M0 132q100-22 200-8t192-6v38H0z" fill="var(--hierba)"/>
+   <path d="M${x0 + w - 30} 20h14v26h-14z" fill="#b5442f"/><rect x="${x0}" y="58" width="${w}" height="84" rx="6" fill="${noche ? '#5d6c99' : '#fff3dc'}"/><path d="M${x0 - 14} 62 196 14l${w / 2 + 14} 48z" fill="#f2644e" stroke="#f2644e" stroke-width="6" stroke-linejoin="round"/>${vent}
+   <path d="M186 142v-16a10 10 0 0 1 20 0v16z" fill="#2467d1"/><circle cx="202" cy="131" r="1.500" fill="#ffd23f"/>
+   <rect x="${x0 - 46}" y="106" width="7" height="32" rx="3" fill="#8a5a33"/><circle cx="${x0 - 43}" cy="94" r="19" fill="${noche ? '#2c7a4f' : '#3f9e52'}"/>
+   ${S?.casa?.perros ? perro : ''}${S?.casa?.gatos ? gato : ''}${confeti}</svg></div>`;
+}
 
 // ───────────── Estado ─────────────
 let codigo = leerLS('-codigo'), S = codigo ? leerLS('-estado') : null;
@@ -154,9 +188,9 @@ function pintar() {
   scrollTo(0, y);
 }
 function portada() {
-  const eq = ['A', 'L', 'E', 'M'].map((n, i) => camiseta({ n, c: COLORES[i] }, 'xl')).join('');
-  return `<div class="stack" style="gap:22px;padding-top:8vh"><div class="row" style="gap:2px">${eq}</div>
-  <div class="stack"><h1 style="font-size:40px">Team House</h1><p>Las tareas de casa, repartidas entre todos según la edad y los días de cada uno.</p></div>
+  const eq = [0, 1, 2, 3].map(i => camiseta({ c: COLORES[i] }, 'xl')).join('');
+  return `${escena('<h1 style="font-size:40px;text-align:center;padding-top:10px">Team House</h1>', 8, 5)}<div class="stack" style="gap:20px"><div class="row" style="gap:0;justify-content:center;margin-top:-34px;position:relative">${eq}</div>
+  <div class="stack"><p>Las tareas de casa, repartidas entre todos según la edad y los días de cada uno.</p></div>
   <button class="btn main wide" data-a="empezar">Montar mi casa</button>
   <form class="card stack" data-f="entrar"><label class="f">¿Ya tienes un código?<input type="text" id="cod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcd-efgh-jkmn"></label><button class="btn wide">Entrar en mi casa</button></form></div>`;
 }
@@ -278,8 +312,10 @@ function vHoy() {
   const f = fecha || S.hoy, y = yo(), dia = S.plan.filter(r => r.f === f);
   const mias = dia.filter(r => r.p === y.id), sueltas = dia.filter(r => !P(r.p));
   const min = mas(S.hoy, -7), max = mas(S.hoy, 6);
-  let h = `<div class="row sp"><div><h1>${esc(diaTxt(f))}</h1><p class="soft">${esc(S.nombre)} · ${fechaTxt(f, { day: 'numeric', month: 'long' })}</p></div>
+  const cab = `<div class="row sp"><div><h1>${esc(diaTxt(f))}</h1><p class="soft">${esc(S.nombre)} · ${fechaTxt(f, { day: 'numeric', month: 'long' })}</p></div>
    <div class="row" style="gap:6px"><button class="btn sm" data-a="dia" data-n="-1" aria-label="Día anterior" ${f <= min ? 'disabled' : ''}>‹</button>${f !== S.hoy ? '<button class="btn sm" data-a="dia" data-n="0">Hoy</button>' : ''}<button class="btn sm" data-a="dia" data-n="1" aria-label="Día siguiente" ${f >= max ? 'disabled' : ''}>›</button></div></div>`;
+  const cuentan = y.org ? dia.filter(r => P(r.p)) : mias;
+  let h = escena(cab, cuentan.length, cuentan.filter(r => r.s).length);
   const esp = y.org ? S.plan.filter(r => r.s === 'espera') : [], exs = y.org ? S.extras.filter(e => e.estado === 'espera') : [];
   h += vCambios();
   if (f === S.hoy && S.comidas?.on && S.comidas.compra === y.id && compra()) h += `<h2>La compra</h2>${vCompra()}`;
