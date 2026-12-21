@@ -178,6 +178,8 @@ const verCodigo = c => c.replace(/(.{4})(?=.)/g, '$1-');
 const enlace = c => location.origin + location.pathname + '#c=' + c;
 
 // ───────────── Pantallas ─────────────
+const legal = (...ls) => `<p class="soft" style="text-align:center;margin-top:12px">${ls.map(([u, t]) => `<a href="${u}" style="color:inherit;display:inline-block;padding:12px 8px">${t}</a>`).join(' ')}</p>`;
+const PRIV = ['privacidad.html', 'Política de privacidad'], BORRAR = ['borrar-datos.html', 'Borrar mis datos'];
 function pintar() {
   const y = scrollY;
   if (paso >= 0) $('#app').innerHTML = preguntas();
@@ -192,7 +194,7 @@ function portada() {
   return `${escena('<h1 style="font-size:40px;text-align:center;padding-top:10px">Team House</h1>', 8, 5)}<div class="stack" style="gap:20px"><div class="row" style="gap:0;justify-content:center;margin-top:-34px;position:relative">${eq}</div>
   <div class="stack"><p>Las tareas de casa, repartidas entre todos según la edad y los días de cada uno.</p></div>
   <button class="btn main wide" data-a="empezar">Montar mi casa</button>
-  <form class="card stack" data-f="entrar"><label class="f">¿Ya tienes un código?<input type="text" id="cod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcd-efgh-jkmn"></label><button class="btn wide">Entrar en mi casa</button></form></div>`;
+  <form class="card stack" data-f="entrar"><label class="f">¿Ya tienes un código?<input type="text" id="cod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcd-efgh-jkmn"></label><button class="btn wide">Entrar en mi casa</button></form>${legal(PRIV)}</div>`;
 }
 const nav = () => {
   const n = pendientes();
@@ -388,6 +390,7 @@ function vCasa() {
   }
   h += `<h2>Este móvil</h2><div class="card stack">${avisosHtml()}${y.org ? '' : `<div class="row sp wrap"><span>Tu código: <span class="code">${verCodigo(codigo)}</span></span><button class="btn sm" data-a="copiar" data-c="${verCodigo(codigo)}">Copiar</button></div>`}<button class="btn" data-a="salir">Salir de esta casa en este móvil</button></div>`;
   if (y.org) h += '<p style="text-align:center;margin-top:20px"><button class="link" data-a="borrar-casa">Borrar la casa y todos sus datos</button></p>';
+  h += y.org ? legal(PRIV) : legal(PRIV, BORRAR);
   return h;
 }
 const config = () => copia({ v: S.v, comidas: S.comidas || { on: false }, nombre: S.nombre, confirmar: S.confirmar, personas: S.personas, tareas: S.tareas, paga: S.paga, casa: S.casa });
@@ -407,7 +410,7 @@ function ajustarTareas() {
 const PASOS = [['¿Cómo es vuestra casa?', 'Así solo salen tareas que os hacen falta.', () => `<label class="f">Nombre de la casa<input type="text" maxlength="30" data-k="nombre" value="${esc(C.nombre)}" placeholder="Por ejemplo, Los García"></label>${edCasa()}${edComidas()}`],
   ['¿Quién vive en casa?', 'La edad sirve para proponer tareas que cada uno pueda hacer.', () => edPersonas()],
   ['Tareas propuestas', 'Apaga las que no queráis y toca cualquiera para cambiarla.', () => edTareas()],
-  ['¿Cómo va la paga?', 'Se puede cambiar cuando queráis.', () => `${edPaga()}<div class="card"><label class="sw"><span>Soy mayor de edad<small>Y autorizo a guardar los datos de los menores de mi casa: nombre o apodo, edad, tareas y paga</small></span><input type="checkbox" data-k="acepto" ${C.acepto ? 'checked' : ''}></label></div>`]];
+  ['¿Cómo va la paga?', 'Se puede cambiar cuando queráis.', () => `${edPaga()}<div class="card"><label class="sw"><span>Soy mayor de edad<small>Y autorizo a guardar los datos de los menores de mi casa: nombre o apodo, edad, tareas y paga</small></span><input type="checkbox" data-k="acepto" ${C.acepto ? 'checked' : ''}></label></div>${legal(PRIV)}`]];
 function preguntas() {
   const [t, s, f] = PASOS[paso];
   return `<div class="prog" role="img" aria-label="Paso ${paso + 1} de 4">${PASOS.map((_, i) => `<i class="${i <= paso ? 'on' : ''}"></i>`).join('')}</div><h1>${t}</h1><p class="soft" style="margin:6px 0 18px">${s}</p><div class="stack">${f()}</div>
