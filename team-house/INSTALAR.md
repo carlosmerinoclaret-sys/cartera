@@ -15,5 +15,5 @@ La página se publica sola con GitHub Pages al fusionar en `main`. Después de c
 
 ## Qué se guarda
 
-De cada persona, solo el nombre que escriban, la edad, los días que no puede y su paga. No hay correos ni contraseñas: se entra con un código personal.
-Quien organiza la casa puede borrarla con todos sus datos desde **Casa → Borrar la casa**.
+De cada persona, solo el nombre que escriban, la edad, los días que no puede y su paga. Si la casa usa las comidas, también los platos elegidos y quién los eligió, durante 90 días. No hay correos ni contraseñas: se entra con un código personal.
+Quien organiza la casa puede borrarla con todos sus datos desde **Casa → Borrar la casa**. Al quitar a una persona se borran su nombre, su edad, su código y sus pagas.
