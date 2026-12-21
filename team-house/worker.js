@@ -12,6 +12,7 @@ const MAX_CASAS_DIA = 200;     // tope de casas nuevas al día, por si alguien a
 const CASAS_POR_CRON = 4;      // el plan gratuito limita las peticiones por ejecución
 const SEMANAS_PAGA = 5;        // semanas anteriores que se siguen mostrando
 const HUECO_AVISOS = 12;       // móviles con avisos por casa
+const DIAS_COMIDAS = 90;       // lo que se guardan las comidas ya pasadas
 
 export default {
   async fetch(request, env, ctx) {
@@ -65,6 +66,9 @@ async function esquema(db) {
     'CREATE TABLE IF NOT EXISTS pagas (casa TEXT, semana TEXT, persona TEXT, euros REAL, pagada TEXT, PRIMARY KEY (casa, semana, persona))',
     // Reglas de paga con las que se cerró cada semana, para que un cambio posterior no altere lo ya ganado.
     'CREATE TABLE IF NOT EXISTS reglas (casa TEXT, semana TEXT, datos TEXT, PRIMARY KEY (casa, semana))',
+    // Cambio de una tarea por otra. estado: 'propuesto' (falta que acepte «para») · 'aceptado' (falta el visto bueno de quien organiza)
+    'CREATE TABLE IF NOT EXISTS cambios (casa TEXT, id TEXT, de TEXT, para TEXT, f1 TEXT, t1 TEXT, f2 TEXT, t2 TEXT, estado TEXT NOT NULL, PRIMARY KEY (casa, id))',
+    'CREATE TABLE IF NOT EXISTS comidas (casa TEXT, fecha TEXT, turno TEXT, plato TEXT, ingredientes TEXT, persona TEXT, comprada TEXT, PRIMARY KEY (casa, fecha, turno))',
     'CREATE TABLE IF NOT EXISTS subs (casa TEXT, persona TEXT, endpoint TEXT, p256dh TEXT, auth TEXT, PRIMARY KEY (casa, endpoint))',
     'CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)',
   ].map(s => db.prepare(s)));
@@ -90,13 +94,14 @@ function validar(c, antes) {
   const hoy = hoyMadrid();
   const viejas = new Map((antes?.personas || []).map(p => [p.id, p]));
   if (!Array.isArray(c.personas) || !Array.isArray(c.tareas)) throw fallo(400, 'Configuración no válida');
-  const usados = new Set();
+  const usados = new Set(), idNuevo = new Map();
   const personas = c.personas.slice(0, 12).map((p, i) => {
     const nombre = txt(p?.n, 20);
     if (!nombre) throw fallo(400, 'Falta el nombre de alguien');
     const vieja = viejas.get(p.id);
     const id = vieja && !usados.has(p.id) ? p.id : 'p' + azar(5);
     usados.add(id);
+    idNuevo.set(p.id, id); // las personas nuevas llegan con un id provisional, que también usan las tareas
     const edad = ent(p.edad, 1, 110, 30);
     return {
       id, n: nombre, edad,
@@ -119,7 +124,7 @@ function validar(c, antes) {
     let id = /^[a-z0-9-]{1,24}$/.test(t.id || '') ? t.id : 'x' + azar(6);
     if (ts.has(id)) id = 'x' + azar(6);
     ts.add(id);
-    const quien = Array.isArray(t.quien) ? t.quien.filter(q => ids.has(q)) : [];
+    const quien = Array.isArray(t.quien) ? [...new Set(t.quien.map(q => idNuevo.get(q)).filter(Boolean))] : [];
     return {
       id, n, e: txt(t.e, 8) || '✅', pt: ent(t.pt, 1, 3, 1), cada: ent(t.cada, 1, 30, 1),
       min: ent(t.min, 0, 99, 0), max: ent(t.max, 0, 120, 120),
@@ -134,6 +139,9 @@ function validar(c, antes) {
   };
   const k = c.casa || {};
   const casa = { perros: ent(k.perros, 0, 9, 0), gatos: ent(k.gatos, 0, 9, 0), plantas: !!k.plantas, jardin: !!k.jardin, lavavajillas: !!k.lavavajillas, banos: ent(k.banos, 1, 6, 1) };
+  const m = c.comidas || antes?.comidas || {};
+  const compra = idNuevo.get(m.compra);
+  const comidas = { on: !!m.on, compra: compra || personas.find(p => p.org).id };
   // El día de paga nuevo vale cuando acaba la semana en curso, para no contar ningún día dos veces.
   let cortes = antes?.cortes || [{ desde: hoy, dia: paga.dia }];
   if (antes) {
@@ -141,9 +149,7 @@ function validar(c, antes) {
     cortes = cortes.filter(x => x.desde <= fin);
     if (cortes[cortes.length - 1].dia !== paga.dia) cortes = [...cortes, { desde: suma(fin, 1), dia: paga.dia }].slice(-12);
   }
-  // Quien se quita sigue guardado aparte para poder poner su nombre en semanas anteriores.
-  const fuera = [...(antes?.fuera || []), ...(antes?.personas || [])].filter(p => !ids.has(p.id)).slice(-20);
-  return { nombre: txt(c.nombre, 30) || 'Mi casa', personas, fuera, tareas, paga, casa, cortes, confirmar: !!c.confirmar };
+  return { nombre: txt(c.nombre, 30) || 'Mi casa', personas, tareas, paga, casa, comidas, cortes, confirmar: !!c.confirmar };
 }
 // La edad se guarda con la fecha en que se apuntó, y va subiendo sola cada año.
 function edadDe(p, hoy) {
@@ -165,9 +171,8 @@ const trozo = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = 
 const CARGA = [0, .5, 1, 1.5];
 function capacidad(p, edad) { return CARGA[p.carga] * (edad < 6 ? .4 : edad < 9 ? .55 : edad < 13 ? .75 : 1); }
 const tope = edad => edad < 9 ? 1 : edad < 13 ? 3 : 99;
-function sirve(t, p, f, hoyEdad) {
-  return (t.quien ? t.quien.includes(p.id) : hoyEdad >= t.min && hoyEdad <= t.max) && !p.libra.includes(dow(f));
-}
+const sabe = (t, p, edad) => t.quien ? t.quien.includes(p.id) : edad >= t.min && edad <= t.max;
+const sirve = (t, p, f, edad) => sabe(t, p, edad) && !p.libra.includes(dow(f));
 const toca = (t, f) => t.on && (t.cada === 1 || numDia(f) % t.cada === trozo(t.id) % t.cada);
 
 // Reparte un día. «previas» son las filas ya guardadas (de ese día y de los anteriores): se respetan.
@@ -186,7 +191,7 @@ function repartir(casaId, d, f, previas) {
   for (const t of d.tareas) {
     if (!toca(t, f)) continue;
     // Si por edad no puede hacerla nadie de la casa, no se pone (vuelve sola cuando alguien cumpla los años).
-    if (!d.personas.some(p => t.quien ? t.quien.includes(p.id) : edad[p.id] >= t.min && edad[p.id] <= t.max)) continue;
+    if (!d.personas.some(p => sabe(t, p, edad[p.id]))) continue;
     if (t.cu) {
       for (const p of d.personas) if (sirve(t, p, f, edad[p.id]) && !deHoy.has(t.id + '@' + p.id)) filas.push({ fecha: f, tarea: t.id + '@' + p.id, persona: p.id });
     } else if (!deHoy.has(t.id)) libres.push({ t, pueden: d.personas.filter(p => sirve(t, p, f, edad[p.id])) });
@@ -286,7 +291,7 @@ async function resumenPagas(db, casa, d, creada, filas, hoy) {
   ])).map(r => r.results);
   const reglas = new Map(rg.map(r => [r.semana, parse(r.datos)]));
   const pagado = new Map(pg.map(r => [r.semana + '|' + r.persona, r]));
-  const nombres = new Map([...d.fuera, ...d.personas].map(p => [p.id, p]));
+  const nombres = new Map(d.personas.map(p => [p.id, p]));
   const de = s => {
     const regla = { ...(reglas.get(s.ini) || reglaDe(d)), cortes: d.cortes };
     const ids = Object.keys(regla.personas).filter(i => nombres.has(i));
@@ -297,6 +302,32 @@ async function resumenPagas(db, casa, d, creada, filas, hoy) {
   };
   // Una semana en la que nadie abrió la app no tiene reparto, y no genera paga.
   return { extras: ex, actual: { ...act, filas: de(act) }, anteriores: ant.filter(s => filas.some(r => r.fecha >= s.ini && r.fecha <= s.fin)).map(s => ({ ...s, filas: de(s).filter(r => r.euros > 0 || r.pagada || r.espera) })) };
+}
+
+// ───────────── Comidas ─────────────
+// Se elige desde hoy hasta el domingo de la semana que viene.
+const finComidas = hoy => suma(hoy, 13 - (dow(hoy) + 6) % 7);
+const TURNOS = ['comida', 'cena'];
+async function leerComidas(db, casa, hoy) {
+  const [a, b] = (await db.batch([
+    db.prepare('SELECT fecha, turno, plato, ingredientes, persona, comprada FROM comidas WHERE casa = ? AND fecha >= ? ORDER BY fecha, turno').bind(casa, suma(hoy, -7)),
+    db.prepare('SELECT plato, ingredientes FROM comidas WHERE casa = ? ORDER BY fecha DESC LIMIT 200').bind(casa),
+  ])).map(r => r.results);
+  // Platos ya usados en la casa, para no volver a escribir sus ingredientes.
+  const platos = new Map();
+  for (const r of b) if (!platos.has(r.plato.toLowerCase())) platos.set(r.plato.toLowerCase(), { plato: r.plato, ingredientes: parse(r.ingredientes) });
+  return { menu: a.map(r => ({ ...r, ingredientes: parse(r.ingredientes) })), platos: [...platos.values()] };
+}
+const porComprar = (menu, hoy) => menu.filter(c => c.fecha >= hoy && !c.comprada && c.ingredientes.length);
+
+// ───────────── Cambios de tareas ─────────────
+// Un cambio vale mientras las dos tareas sigan pendientes, sean de quien eran y cada uno pueda hacer la del otro.
+function cambioVale(d, filas, c, hoy) {
+  const x = filas.find(r => r.fecha === c.f1 && r.tarea === c.t1), y = filas.find(r => r.fecha === c.f2 && r.tarea === c.t2);
+  const de = d.personas.find(p => p.id === c.de), para = d.personas.find(p => p.id === c.para);
+  const t1 = d.tareas.find(t => t.id === c.t1), t2 = d.tareas.find(t => t.id === c.t2);
+  return !!(x && y && de && para && t1 && t2 && de !== para && c.f1 >= hoy && c.f2 >= hoy && !x.estado && !y.estado && x.persona === c.de && y.persona === c.para
+    && sabe(t1, para, edadDe(para, hoy)) && sabe(t2, de, edadDe(de, hoy)));
 }
 
 // ───────────── API ─────────────
@@ -324,6 +355,10 @@ async function estado(db, casa, yo) {
     extras: pg.extras.filter(e => org || !e.persona || e.persona === yo.id),
     semana: mio(pg.actual), anteriores: pg.anteriores.map(mio),
   };
+  out.comidas = d.comidas || { on: false, compra: d.personas.find(p => p.org).id };
+  if (out.comidas.on) Object.assign(out, await leerComidas(db, id, hoy));
+  const cs = (await db.prepare('SELECT id, de, para, f1, t1, f2, t2, estado FROM cambios WHERE casa = ?').bind(id).all()).results;
+  out.cambios = cs.filter(c => (org || c.de === yo.id || c.para === yo.id) && cambioVale(d, filas, c, hoy));
   if (org) out.codigos = Object.fromEntries((await db.prepare('SELECT codigo, persona FROM codigos WHERE casa = ?').bind(id).all()).results.map(r => [r.persona, r.codigo]));
   return out;
 }
@@ -353,6 +388,7 @@ async function api(request, db, ctx) {
   const persona = p => { if (!nombre(p)) throw fallo(400, 'Persona no válida'); return p; };
   const titulo = t => { const x = d.tareas.find(y => y.id === t.split('@')[0]); return x ? x.n.toLowerCase() : 'una tarea'; };
   const organizan = d.personas.filter(p => p.org && p.id !== yo.id).map(p => p.id);
+  const cuando = f => f === hoy ? 'hoy' : f === suma(hoy, 1) ? 'mañana' : diaTexto(f);
   const avisar = (a, cuerpo, url) => { if (a.length) ctx?.waitUntil(empujar(db, id, a, cuerpo, url)); };
   const fila = async () => {
     if (!esFecha(b.fecha) || typeof b.tarea !== 'string') throw fallo(400, 'Petición no válida');
@@ -402,7 +438,69 @@ async function api(request, db, ctx) {
       if (b.fecha < hoy || r.estado) throw fallo(403, 'Esa tarea ya no se puede cambiar de persona');
       persona(b.persona);
       await db.prepare("UPDATE plan SET persona = ?, manual = 1 WHERE casa = ? AND fecha = ? AND tarea = ? AND estado = ''").bind(b.persona, id, b.fecha, b.tarea).run();
-      if (b.persona !== yo.id && b.persona !== r.persona) avisar([b.persona], `Ahora te toca: ${titulo(b.tarea)} (${b.fecha === hoy ? 'hoy' : diaTexto(b.fecha)}).`);
+      if (b.persona !== yo.id && b.persona !== r.persona) avisar([b.persona], `Ahora te toca: ${titulo(b.tarea)} (${cuando(b.fecha)}).`);
+      break;
+    }
+    case 'cambio-proponer': {
+      const filas = await leerPlan(db, id, hoy);
+      const y = filas.find(r => r.fecha === b.f2 && r.tarea === b.t2);
+      const c = { de: yo.id, para: y?.persona, f1: b.f1, t1: b.t1, f2: b.f2, t2: b.t2 };
+      if (!cambioVale(d, filas, c, hoy)) throw fallo(400, 'Esas dos tareas no se pueden cambiar');
+      // Una propuesta por tarea: la nueva sustituye a la anterior. De paso se limpian las de días pasados.
+      await db.batch([
+        db.prepare('DELETE FROM cambios WHERE casa = ? AND (f1 < ? OR f2 < ? OR (de = ? AND f1 = ? AND t1 = ?))').bind(id, hoy, hoy, yo.id, c.f1, c.t1),
+        db.prepare("INSERT INTO cambios (casa, id, de, para, f1, t1, f2, t2, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'propuesto')").bind(id, azar(8), c.de, c.para, c.f1, c.t1, c.f2, c.t2),
+      ]);
+      avisar([c.para], `${yo.n} te propone un cambio: tú haces ${titulo(c.t1)} (${cuando(c.f1)}) y ${yo.n} hace ${titulo(c.t2)} (${cuando(c.f2)}).`);
+      break;
+    }
+    case 'cambio-responder': case 'cambio-aprobar': case 'cambio-cancelar': {
+      const aprobar = b.accion === 'cambio-aprobar';
+      const c = await db.prepare('SELECT * FROM cambios WHERE casa = ? AND id = ?').bind(id, String(b.id || '')).first();
+      if (!c) throw fallo(404, 'Ese cambio ya no está');
+      const borrar = db.prepare('DELETE FROM cambios WHERE casa = ? AND id = ?').bind(id, c.id);
+      if (b.accion === 'cambio-cancelar') { if (c.de !== yo.id) throw fallo(403, 'Solo puede cancelarlo quien lo propuso'); await borrar.run(); break; }
+      if (aprobar) org(); else if (c.para !== yo.id) throw fallo(403, 'Ese cambio no es para ti');
+      if (c.estado !== (aprobar ? 'aceptado' : 'propuesto')) throw fallo(409, 'Ese cambio ya está respondido');
+      const otros = [c.de, ...(aprobar ? [c.para] : [])].filter(p => p !== yo.id);
+      if (!b.ok) { await borrar.run(); avisar(otros, `${yo.n} ha dicho que no al cambio de ${titulo(c.t1)} por ${titulo(c.t2)}.`); break; }
+      if (!cambioVale(d, await leerPlan(db, id, hoy), c, hoy)) { await borrar.run(); throw fallo(409, 'Ese cambio ya no se puede hacer: una de las tareas ha cambiado'); }
+      // Si uno de los dos organiza, ya ha dado su visto bueno al proponerlo o al aceptarlo.
+      if (!aprobar && !yo.org && !d.personas.find(p => p.id === c.de).org) {
+        await db.prepare("UPDATE cambios SET estado = 'aceptado' WHERE casa = ? AND id = ?").bind(id, c.id).run();
+        avisar(organizan, `${nombre(c.de)} y ${yo.n} quieren cambiarse ${titulo(c.t1)} por ${titulo(c.t2)}. ¿Te parece bien?`);
+        break;
+      }
+      const pasar = db.prepare("UPDATE plan SET persona = ?, manual = 1 WHERE casa = ? AND fecha = ? AND tarea = ? AND persona = ? AND estado = ''");
+      await db.batch([pasar.bind(c.para, id, c.f1, c.t1, c.de), pasar.bind(c.de, id, c.f2, c.t2, c.para), borrar]);
+      avisar(otros, `Cambio hecho: ${nombre(c.para)} hace ${titulo(c.t1)} (${cuando(c.f1)}) y ${nombre(c.de)} hace ${titulo(c.t2)} (${cuando(c.f2)}).`);
+      break;
+    }
+    case 'comida': {
+      // El primero que elige un hueco se lo queda.
+      if (!d.comidas?.on) throw fallo(400, 'Esta casa no usa las comidas');
+      if (!esFecha(b.fecha) || !TURNOS.includes(b.turno)) throw fallo(400, 'Petición no válida');
+      if (b.fecha < hoy || b.fecha > finComidas(hoy)) throw fallo(403, 'Solo se eligen comidas desde hoy hasta la semana que viene');
+      const plato = txt(b.plato, 60);
+      if (!plato || !Array.isArray(b.ingredientes)) throw fallo(400, 'Falta el plato');
+      const ing = b.ingredientes.map(x => txt(x, 80)).filter(Boolean).slice(0, 40);
+      const r = await db.prepare('INSERT OR IGNORE INTO comidas (casa, fecha, turno, plato, ingredientes, persona) VALUES (?, ?, ?, ?, ?, ?)').bind(id, b.fecha, b.turno, plato, JSON.stringify(ing), yo.id).run();
+      if (!r.meta?.changes) throw fallo(409, 'Alguien se te ha adelantado: ese hueco ya está elegido');
+      break;
+    }
+    case 'comida-quitar': {
+      org();
+      await db.prepare('DELETE FROM comidas WHERE casa = ? AND fecha = ? AND turno = ? AND fecha >= ?').bind(id, String(b.fecha), String(b.turno), hoy).run();
+      break;
+    }
+    case 'compra': {
+      // Se marcan los huecos que salían en la lista: lo que se elija después vuelve a salir como pendiente.
+      if (!yo.org && d.comidas?.compra !== yo.id) throw fallo(403, 'La compra la marca quien la hace');
+      const hs = (Array.isArray(b.huecos) ? b.huecos : []).slice(0, 40).map(h => String(h).split('|')).filter(([f, t]) => esFecha(f) && TURNOS.includes(t));
+      if (!hs.length) throw fallo(400, 'Petición no válida');
+      await db.batch(hs.map(([f, t]) => b.hecho
+        ? db.prepare('UPDATE comidas SET comprada = ? WHERE casa = ? AND fecha = ? AND turno = ? AND comprada IS NULL').bind(hoy, id, f, t)
+        : db.prepare('UPDATE comidas SET comprada = NULL WHERE casa = ? AND fecha = ? AND turno = ? AND comprada = ?').bind(id, f, t, hoy)));
       break;
     }
     case 'config': { org(); await configurar(db, casa, b, yo); break; }
@@ -475,7 +573,7 @@ async function api(request, db, ctx) {
     case 'borrar-casa': {
       org();
       if (txt(b.nombre, 30).toLowerCase() !== d.nombre.toLowerCase()) throw fallo(400, 'El nombre de la casa no coincide');
-      await db.batch(['codigos', 'plan', 'extras', 'pagas', 'reglas', 'subs'].map(t => db.prepare(`DELETE FROM ${t} WHERE casa = ?`).bind(id))
+      await db.batch(['codigos', 'plan', 'extras', 'pagas', 'reglas', 'subs', 'cambios', 'comidas'].map(t => db.prepare(`DELETE FROM ${t} WHERE casa = ?`).bind(id))
         .concat(db.prepare('DELETE FROM casas WHERE id = ?').bind(id)));
       return { ok: true };
     }
@@ -512,13 +610,26 @@ async function configurar(db, casa, b, yo) {
   for (const s of semanasAnteriores(d, creada, hoy))
     ops.push(db.prepare('INSERT OR IGNORE INTO reglas (casa, semana, datos) VALUES (?, ?, ?)').bind(id, s.ini, JSON.stringify(reglaDe(d))));
   const cs = new Set(n.personas.map(p => p.id)), antes = new Set(d.personas.map(p => p.id));
-  for (const p of d.personas) if (!cs.has(p.id)) for (const t of ['codigos', 'subs']) ops.push(db.prepare(`DELETE FROM ${t} WHERE casa = ? AND persona = ?`).bind(id, p.id));
   for (const p of n.personas) if (!antes.has(p.id)) ops.push(db.prepare('INSERT INTO codigos (codigo, casa, persona) VALUES (?, ?, ?)').bind(azar(12), id, p.id));
   // Se vuelve a repartir lo que queda sin hacer desde hoy, salvo lo que se cambió a mano y sigue valiendo.
   const T = new Set(n.tareas.filter(t => t.on && !t.cu).map(t => t.id));
   for (const r of await leerPlan(db, id, hoy))
     if (!r.estado && !(r.manual && T.has(r.tarea) && cs.has(r.persona)))
       ops.push(db.prepare("DELETE FROM plan WHERE casa = ? AND fecha = ? AND tarea = ? AND estado = ''").bind(id, r.fecha, r.tarea));
+  // De quien se quita no queda nada: ni su nombre, ni su edad, ni sus pagas. Lo que ya hizo se queda sin nombre, para que hoy no se vuelva a repartir.
+  // «fuera» es de casas antiguas, que guardaban aparte a quien se quitaba.
+  for (const { id: p } of [...(d.fuera || []), ...d.personas].filter(p => !cs.has(p.id))) {
+    for (const t of ['codigos', 'subs', 'pagas']) ops.push(db.prepare(`DELETE FROM ${t} WHERE casa = ? AND persona = ?`).bind(id, p));
+    ops.push(
+      db.prepare("DELETE FROM plan WHERE casa = ? AND persona = ? AND (estado != 'hecha' OR tarea LIKE '%@%')").bind(id, p),
+      db.prepare('UPDATE plan SET persona = NULL WHERE casa = ? AND persona = ?').bind(id, p),
+      db.prepare("DELETE FROM extras WHERE casa = ? AND persona = ? AND estado = 'hecha'").bind(id, p),
+      db.prepare("UPDATE extras SET persona = NULL, fecha = NULL, estado = '' WHERE casa = ? AND persona = ?").bind(id, p),
+      db.prepare('DELETE FROM cambios WHERE casa = ? AND (de = ? OR para = ?)').bind(id, p, p),
+      db.prepare('UPDATE comidas SET persona = NULL WHERE casa = ? AND persona = ?').bind(id, p),
+      db.prepare('UPDATE reglas SET datos = json_remove(datos, ?) WHERE casa = ?').bind('$.personas.' + p, id),
+    );
+  }
   const r = await db.prepare('UPDATE casas SET datos = ?, v = v + 1 WHERE id = ? AND v = ?').bind(JSON.stringify(n), id, v).run();
   if (!r.meta?.changes) throw fallo(409, 'Alguien ha cambiado la configuración mientras tanto. Vuelve a abrirla.');
   await db.batch(ops);
@@ -563,6 +674,10 @@ async function cron(db) {
   if (!db || horaMadrid() !== 20) return;
   await esquema(db);
   const hoy = hoyMadrid();
+  if (new Date().getUTCMinutes() === 59) await db.batch([
+    db.prepare('DELETE FROM comidas WHERE fecha < ?').bind(suma(hoy, -DIAS_COMIDAS)),
+    db.prepare('DELETE FROM cambios WHERE f1 < ? OR f2 < ?').bind(hoy, hoy),
+  ]);
   const cs = (await db.prepare("SELECT id FROM casas WHERE COALESCE(avisada, '') < ? AND id IN (SELECT casa FROM subs) LIMIT ?").bind(hoy, CASAS_POR_CRON).all()).results;
   for (const { id } of cs) {
     await db.prepare('UPDATE casas SET avisada = ? WHERE id = ?').bind(hoy, id).run();
@@ -574,14 +689,23 @@ async function avisoDiario(db, casa, hoy) {
   const e = await estado(db, casa, yo);
   const nombre = t => (d.tareas.find(x => x.id === t.split('@')[0])?.n || 'una tarea').toLowerCase();
   const espera = e.plan.filter(r => r.s === 'espera').length + e.extras.filter(x => x.estado === 'espera').length;
+  const aprobar = e.cambios.filter(c => c.estado === 'aceptado').length;
+  const compra = e.comidas.on && porComprar(e.menu, hoy).length;
+  // Los domingos se recuerda elegir las comidas de la semana que empieza.
+  const libres = e.comidas.on && dow(hoy) === 0 ? 14 - e.menu.filter(c => c.fecha > hoy && c.fecha <= suma(hoy, 7)).length : 0;
   const deben = [...e.anteriores, ...(e.semana.fin === hoy ? [e.semana] : [])].flatMap(s => s.filas).filter(r => r.euros > 0 && !r.pagada);
   for (const p of d.personas) {
     const m = [];
     const pend = e.plan.filter(r => r.f === hoy && r.p === p.id && !r.s).map(r => nombre(r.t));
     if (pend.length) m.push(`Te falta hoy: ${lista(pend)}.`);
     if (p.org && espera) m.push(`Hay ${espera === 1 ? '1 tarea' : espera + ' tareas'} por confirmar.`);
+    if (p.org && aprobar) m.push(`Hay ${aprobar === 1 ? '1 cambio de tareas' : aprobar + ' cambios de tareas'} esperando tu visto bueno.`);
+    const propuestos = e.cambios.filter(c => c.estado === 'propuesto' && c.para === p.id).length;
+    if (propuestos) m.push(`Te han propuesto ${propuestos === 1 ? 'un cambio de tarea' : propuestos + ' cambios de tareas'}.`);
+    if (compra && e.comidas.compra === p.id) m.push('Falta hacer la compra de las comidas elegidas.');
+    if (libres) m.push(`¿Qué queréis comer la semana que viene? ${libres === 1 ? 'Queda 1 hueco libre' : `Quedan ${libres} huecos libres`}.`);
     if (p.org && deben.length) m.push(`Paga pendiente: ${lista([...new Set(deben.map(r => r.n))].map(n => `${n} ${eur(red(deben.filter(r => r.n === n).reduce((a, r) => a + r.euros, 0)))}`))}.`);
-    if (m.length) await empujar(db, id, [p.id], m.join(' '), pend.length ? './' : './#paga');
+    if (m.length) await empujar(db, id, [p.id], m.join(' '), m.length === 1 && libres ? './#comidas' : m.length === 1 && p.org && deben.length ? './#paga' : './');
   }
 }
 
