@@ -457,9 +457,9 @@ const hueco=(k,t)=>S.comidas.find(c=>c.fecha===k&&c.turno===t);
 function comidasView(tabs){
  const now=new Date(),dom=now.getDay()===0,lunes=addDays(now,-((now.getDay()+6)%7));
  if(sem===null)sem=dom?1:0;
- const ini=addDays(lunes,sem*7),edit=dom&&sem===1,yo=P(YO);
+ const ini=addDays(lunes,sem*7),edit=sem===0||sem===1,yo=P(YO);
  const corto=d=>d.getDate()+' '+d.toLocaleDateString('es-ES',{month:'short'});
- let h=`${tabs}<h1>Comidas</h1><p class="sub">${edit?'Elige los huecos libres. Lo que guardes ya no se puede cambiar.':dom?'Hoy se elige la semana que viene.':'Se elige el domingo '+corto(addDays(lunes,6))+'.'}</p>
+ let h=`${tabs}<h1>Comidas</h1><p class="sub">${edit?'Elige los huecos libres. Lo que guardes ya no se puede cambiar.':'Lo que se comió esa semana.'}</p>
   <div class="sem datebar"><button id="sprev" aria-label="Semana anterior"${sem<=-3?' disabled':''}>‹</button><b>Del ${corto(ini)} al ${corto(addDays(ini,6))}</b><button id="snext" aria-label="Semana siguiente"${sem>=1?' disabled':''}>›</button></div><div class="cal">`;
  for(let i=0;i<7;i++){
   const d=addDays(ini,i),k=keyOf(d),nom=d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric'});
@@ -469,7 +469,7 @@ function comidasView(tabs){
    const c=hueco(k,t),id=k+'|'+t,p=c&&(P(c.persona)||{n:'',c:'var(--line)'});
    if(c){h+=`<button class="hu${ver===id?' sel':''}" style="--c:${p.c}" data-ver="${id}" aria-expanded="${ver===id}"><small>${tn} · ${esc(p.n)}</small><b>${esc(c.plato)}</b></button>`;
     if(ver===id)ex=`<div class="panel" style="--c:${p.c}"><h3>${esc(c.plato)}</h3>${c.ingredientes.length?listaHtml([c],' uno'):'<p class="tm">Sin ingredientes que comprar.</p>'}</div>`}
-   else if(edit){h+=`<button class="hu libre" style="--c:${yo.c}" data-pk="${id}"><small>${tn}</small><b>+ Elegir</b></button>`;
+   else if(edit&&dayNum(d)>=dayNum(now)){h+=`<button class="hu libre" style="--c:${yo.c}" data-pk="${id}"><small>${tn}</small><b>+ Elegir</b></button>`;
     if(pk&&pk.id===id)ex=pkHtml(tn,nom,yo)}
    else h+=`<div class="hu"><small>${tn}</small><span class="tm">—</span></div>`;
   }
