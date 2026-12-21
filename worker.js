@@ -708,7 +708,7 @@ async function tareas(request, env, url, json, ctx) {
   if (!esFecha(b.fecha)) throw ferr(400, 'Petición no válida');
   if (b.accion === 'marcar') {
     if (!TAREAS_IDS.includes(b.tarea)) throw ferr(400, 'Tarea no válida');
-    if (!tareasSeMarca(b.fecha)) throw ferr(403, 'Esa tarea ya no se puede marcar: solo se marcan las de hoy (o las de ayer hasta las 12:00).');
+    if (!tareasSeMarca(b.fecha)) throw ferr(403, 'Esa tarea ya no se puede marcar: solo se marcan las de esta semana de paga (las del viernes, hasta el sábado a las 12:00).');
     if (b.hecho) {
       const r = await db.prepare('INSERT OR IGNORE INTO tareas_hechas (casa, fecha, tarea) VALUES (?, ?, ?)').bind(b.c, b.fecha, b.tarea).run();
       if (r.meta?.changes && TAREAS_PERSONAS.includes(b.quien) && b.fecha >= sumaDias(hoyMadrid(), -1))
@@ -803,7 +803,7 @@ async function tareasSemana(db, casa, hoy, dia = hoy) {
     const x = st[p] ||= { total: 0, hechas: 0, perdidas: 0 };
     x.total++;
     if (hechas.has(k)) x.hechas++;
-    else if (r.fecha < hoy) x.perdidas++;
+    else if (r.fecha < hoy && !tareasSeMarca(r.fecha)) x.perdidas++;
     else if (r.fecha === hoy) (hoyPend[p] ||= []).push(r.tarea);
   }
   return { st, hoyPend };
@@ -874,7 +874,8 @@ async function tareasCron(env) {
       for (const [p, ts] of Object.entries(hoyPend)) {
         let txt = `Te falta hacer hoy: ${listaTexto(ts.map(t => TAREAS_TEXTO[t]))}.`;
         if (TAREAS_PAGA.includes(p) && st[p]) {
-          const x = { ...st[p], perdidas: st[p].perdidas + ts.length };
+          // Entre semana aún se puede marcar después; el aviso de que se pierde solo vale el último día.
+          const x = { ...st[p], perdidas: st[p].perdidas + (hoy === semanaPaga(hoy)[1] ? ts.length : 0) };
           const necesita = Math.ceil(x.total * TAREAS_UMBRAL);
           txt += x.total - x.perdidas < necesita && st[p].total - st[p].perdidas >= necesita
             ? ` Si no la haces, ya no llegas a la paga entera: como mucho cobrarías ${euros(TAREAS_EUROS[p] * (x.total - x.perdidas) / x.total)} de ${euros(TAREAS_EUROS[p])}.`
@@ -897,10 +898,10 @@ async function tareasCron(env) {
   }
 }
 
-// Solo se marca (o desmarca) lo de hoy, y lo de ayer hasta las 12:00 de Madrid.
+// Se marca (o desmarca) lo de hoy y los días anteriores de la semana de la paga; lo del viernes, hasta el sábado a las 12:00 de Madrid.
 function tareasSeMarca(f) {
   const hoy = hoyMadrid();
-  if (f === hoy) return true;
+  if (f <= hoy && f >= semanaPaga(hoy)[0]) return true;
   if (f !== sumaDias(hoy, -1)) return false;
   const hh = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   return hh < 12;
