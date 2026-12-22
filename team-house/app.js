@@ -92,7 +92,17 @@ const diaTxt = f => f === S.hoy ? 'Hoy' : f === mas(S.hoy, 1) ? 'Mañana' : f ==
 const leerLS = k => { try { return JSON.parse(localStorage.getItem(LS + k)); } catch { return null; } };
 const ponerLS = (k, v) => { try { v == null ? localStorage.removeItem(LS + k) : localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
 let tToast;
-function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tToast); tToast = setTimeout(() => e.hidden = true, 4000); }
+// Con una hoja abierta el aviso va dentro de ella: lo de fuera queda tapado por el <dialog>.
+function toast(t) {
+  if ($('#hoja').open) {
+    $('#hoja .falta')?.remove();
+    const m = document.createElement('p'); m.className = 'falta'; m.setAttribute('role', 'alert'); m.textContent = t;
+    const h = $('#hoja-t'); h ? h.after(m) : $('#hoja .stack').prepend(m);
+    m.scrollIntoView({ block: 'nearest' }); return;
+  }
+  const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tToast); tToast = setTimeout(() => e.hidden = true, 4000);
+}
+const falta = (t, campo) => { toast(t); $(campo).focus(); };
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Animales dibujados a mano: [color, orejas, detalles de la cara]
 const OJOS = '<circle cx="25" cy="22" r="2.2" fill="#1b2a4a"/><circle cx="39" cy="22" r="2.2" fill="#1b2a4a"/>';
@@ -445,7 +455,8 @@ const titulo = t => `<h2 id="hoja-t" style="margin:0">${t}</h2>`;
 const pie = (ok, extra = '') => `<div class="row">${extra}<button class="btn" data-a="cerrar">Cancelar</button><button class="btn main grow" data-a="${ok}">Listo</button></div>`;
 function hPersona() {
   const p = H.p, otros = paso < 0 && p.id === S?.yo || paso >= 0 && H.i === 0;
-  hoja(`${titulo(H.i < 0 ? 'Añadir a alguien' : otros ? 'Tú' : esc(p.n) || 'Persona')}
+  hoja(`${titulo(H.i < 0 ? 'Añadir a alguien' : paso >= 0 && otros ? 'Primero, tú' : otros ? 'Tú' : esc(p.n) || 'Persona')}
+   ${paso >= 0 && otros && !C.personas[0].n && C.personas.length > 1 ? `<div class="stack" style="padding:0;gap:8px"><h3>¿Ya te has añadido? Toca tu nombre</h3><div class="row wrap">${C.personas.slice(1).map(x => `<button class="btn sm" data-a="soy-yo" data-p="${esc(x.id)}">Soy ${esc(x.n)}</button>`).join('')}</div></div>` : ''}
    <div class="row" style="align-items:start"><label class="f grow">Nombre<input type="text" id="p-n" maxlength="20" value="${esc(p.n)}" autocomplete="off"></label><label class="f" style="width:96px">Edad<input type="number" id="p-e" inputmode="numeric" min="1" max="110" value="${p.edad}"></label></div>
    <div class="stack" style="padding:0;gap:8px"><h3>¿Qué días no puede?</h3>${chips('libra', ORDEN.map(d => [d, DIAS[d].slice(0, 3)]), p.libra)}</div>
    <div class="stack" style="padding:0;gap:8px"><h3>¿Cuántas tareas le tocan?</h3>${chips('carga', [[1, 'Pocas'], [2, 'Normal'], [3, 'Más']], p.carga)}</div>
@@ -582,11 +593,13 @@ const A = {
     H.p ? hPersona() : hTarea();
   },
   'ed-persona': d => { H = { i: +d.i, auto: +d.i < 0, p: +d.i < 0 ? nueva(C.personas.length) : copia(C.personas[d.i]) }; hPersona(); if (!H.p.n) $('#p-n').focus(); },
+  // Quien monta la casa va siempre la primera; si se había añadido como una más, pasa a ese sitio.
+  'soy-yo': d => { const p = C.personas.find(x => x.id === d.p); C.personas = [{ ...p, org: true }, ...C.personas.slice(1).filter(x => x !== p)]; cerrar(); tocado(); pintar(); },
   'ok-persona': () => {
     leerHoja(); const { p, i } = H;
-    if (!p.n) { toast('Escribe el nombre'); return; }
-    if (!(p.edad >= 1 && p.edad <= 110)) { toast('Escribe la edad'); return; }
-    if (C.personas.some((x, j) => j !== i && x.n.toLowerCase() === p.n.toLowerCase())) { toast('Ya hay alguien con ese nombre. Añade una inicial.'); return; }
+    if (!p.n) { falta(H.i === 0 && paso >= 0 ? 'Escribe tu nombre' : 'Escribe el nombre', '#p-n'); return; }
+    if (!(p.edad >= 1 && p.edad <= 110)) { falta(H.i === 0 && paso >= 0 ? 'Escribe tu edad' : `Escribe la edad de ${p.n}`, '#p-e'); return; }
+    if (C.personas.some((x, j) => j !== i && x.n.toLowerCase() === p.n.toLowerCase())) { falta(`Ya hay otra persona que se llama ${p.n}. Añade una inicial para distinguirlas.`, '#p-n'); return; }
     if (i < 0 || C.personas[i].edad === '') { p.paga = p.edad < 9 ? 'estrellas' : p.edad < 18 ? 'euros' : 'no'; p.euros = pagaSugerida(p.edad); }
     i < 0 ? C.personas.push(p) : C.personas[i] = p;
     cerrar(); tocado(); pintar();
@@ -596,14 +609,14 @@ const A = {
   'ed-tarea': d => { H = { i: +d.i, t: +d.i < 0 ? tareaVacia() : copia(C.tareas[d.i]) }; hTarea(); },
   // Desde la pantalla principal se guarda al momento, sin pasar por los ajustes.
   'tarea-nueva': () => { C = config(); H = { i: -1, t: tareaVacia(), ya: true }; hTarea(); $('#t-n').focus(); },
-  'ok-tarea': () => { leerHoja(); if (!H.t.n) { toast('Escribe el nombre de la tarea'); return; } if (H.ya) { const t = H.t; cerrar(); anadirTarea(t); return; } if (H.i < 0) C.tareas.push(H.t); else C.tareas[H.i] = { ...H.t }; cerrar(); tocado(); pintar(); },
+  'ok-tarea': () => { leerHoja(); if (!H.t.n) { falta('Escribe el nombre de la tarea', '#t-n'); return; } if (H.ya) { const t = H.t; cerrar(); anadirTarea(t); return; } if (H.i < 0) C.tareas.push(H.t); else C.tareas[H.i] = { ...H.t }; cerrar(); tocado(); pintar(); },
   'quitar-tarea': () => { C.tareas.splice(H.i, 1); cerrar(); tocado(); pintar(); },
   paso: async (d, b) => {
     const n = +d.n;
     if (n > 0) {
       if (paso === 1) {
         const x = C.personas.findIndex(p => !p.n || !p.edad);
-        if (x >= 0) { A['ed-persona']({ i: x }); return; }
+        if (x >= 0) { A['ed-persona']({ i: x }); toast(x ? 'Faltan datos de esta persona para poder seguir' : 'Para seguir faltan tu nombre y tu edad'); return; }
       }
       if (paso === 0 || paso === 1) ajustarTareas();
       if (paso === 3) {
@@ -619,6 +632,7 @@ const A = {
       }
     }
     paso += n; ponerLS('-borrador', C); if (paso < 0) C = null; pintar(); scrollTo(0, 0);
+    if (paso === 1 && n > 0 && !C.personas[0].n) A['ed-persona']({ i: 0 });
   },
   descartar: () => { C = null; sucio = false; pintar(); cargar(); },
   guardar: async (d, b) => {
@@ -643,6 +657,7 @@ function cambio(e) {
   if (e.type === 'change' && i.type !== 'text' && i.type !== 'number') pintar();
 }
 document.addEventListener('input', e => {
+  if (e.target.closest('dialog')) $('#hoja .falta')?.remove();
   if (e.target.id === 'm-q') { pintarPlatos(); return; }
   if (e.target.id === 'p-o' && H) H.auto = false;
   if (e.target.id === 'p-e' && H?.auto && $('#p-o')) $('#p-o').checked = +e.target.value >= 25;
