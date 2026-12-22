@@ -6,7 +6,8 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-latest] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - run: |
@@ -20,4 +21,4 @@ jobs:
           xcrun simctl ui "$ID" appearance dark; sleep 8
           xcrun simctl io "$ID" screenshot fotos/oscuro.png
       - uses: actions/upload-artifact@v4
-        with: { name: fotos, path: fotos }
+        with: { name: "fotos-${{ matrix.os }}", path: fotos }
